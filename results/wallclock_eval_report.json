@@ -1,0 +1,41 @@
+{
+  "unseen_5way_trials": 50,
+  "static_qwen35_4b_acc": 0.2,
+  "dendron_35_4b_wallclock_acc": 0.62,
+  "per_regime_acc": {
+    "2.5s (Instant)": 0.8,
+    "8min (Short Break)": 0.5,
+    "2hr (Session)": 0.7,
+    "9hr (Overnight)": 0.7,
+    "4days (Multi-Day)": 0.4
+  },
+  "dt_zero_max_logit_diff": 0.0,
+  "advance_wall_clock_latency_ms": 18.02,
+  "free_generation_demos_identical_prompt": [
+    {
+      "dt_seconds": 2.5,
+      "physical_elapsed": "2.5 seconds",
+      "prompt_turn2": "现在桌上那块冰块是什么状态？",
+      "reply": "才刚拿出来几秒钟，还是冰疙瘩还是状态呢，还得等几分钟。"
+    },
+    {
+      "dt_seconds": 480.0,
+      "physical_elapsed": "8 minutes",
+      "prompt_turn2": "现在桌上那块冰块是什么状态？",
+      "reply": "过了几分钟，冰块已经融化成水了，只剩一点残留的碎冰了。"
+    },
+    {
+      "dt_seconds": 7200.0,
+      "physical_elapsed": "2 hours",
+      "prompt_turn2": "现在桌上那块冰块是什么状态？",
+      "reply": "已经过去两三个小时了，冰块早就完全融成水蒸气消失了。"
+    },
+    {
+      "dt_seconds": 32400.0,
+      "physical_elapsed": "9 hours (overnight)",
+      "prompt_turn2": "现在桌上那块冰块是什么状态？",
+      "reply": "冰块在室温下放了一整夜，应该已经完全融成水了。"
+    }
+  ],
+  "elapsed_sec": 793.1
+}

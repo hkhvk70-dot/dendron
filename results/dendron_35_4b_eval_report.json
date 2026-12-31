@@ -1,0 +1,205 @@
+{
+  "teacher": "Qwen/Qwen3.5-4B",
+  "train_gpu": "NVIDIA A100-SXM4-80GB",
+  "eval_gpu": "T4-16GB",
+  "d_inner": 1792,
+  "swapped_gdn": [
+    0, 1, 2, 4, 5, 6, 8, 9, 10, 12, 13, 14, 16, 17, 18, 20, 21, 22, 24, 25, 26, 28, 29, 30
+  ],
+  "kept_attn": [
+    3, 7, 11, 15, 19, 23, 27, 31
+  ],
+  "stage1": {
+    "stage": 1,
+    "step": 1000,
+    "mse": 0.0029,
+    "cos_sim": 0.793,
+    "cospred": 0.5128,
+    "gnorm": 0.01,
+    "el": 923.6
+  },
+  "stage2": {
+    "stage": 2,
+    "step": 2000,
+    "kl": 0.5292,
+    "ce": 2.7714,
+    "ppl": 15.98,
+    "cospred": 0.6838,
+    "gnorm": 0.57,
+    "el": 9218.5
+  },
+  "eval": {
+    "zero_shot": {
+      "arc_easy": {
+        "n": 100,
+        "qwen35_gdn_acc": 0.67,
+        "dendron_35_acc": 0.61,
+        "retention_pct": 91.04
+      },
+      "hellaswag": {
+        "n": 100,
+        "qwen35_gdn_acc": 0.67,
+        "dendron_35_acc": 0.61,
+        "retention_pct": 91.04
+      },
+      "winogrande": {
+        "n": 100,
+        "qwen35_gdn_acc": 0.72,
+        "dendron_35_acc": 0.57,
+        "retention_pct": 79.17
+      },
+      "ceval_zh_4sub": {
+        "n": 79,
+        "qwen35_gdn_acc": 0.481,
+        "dendron_35_acc": 0.4937,
+        "retention_pct": 102.63
+      }
+    },
+    "auroc": {
+      "mid_corrupt_en": {
+        "norm": 0.4819,
+        "anom": 0.4973,
+        "auroc_cossurp": 1.0,
+        "cohens_d": 1.838,
+        "auroc_dual": 1.0
+      },
+      "mid_corrupt_zh": {
+        "norm": 0.4755,
+        "anom": 0.4717,
+        "auroc_cossurp": 0.5,
+        "cohens_d": -0.272,
+        "auroc_dual": 1.0
+      },
+      "factual_absurd_en": {
+        "norm": 0.4688,
+        "anom": 0.4721,
+        "auroc_cossurp": 0.5,
+        "cohens_d": 0.242,
+        "auroc_dual": 1.0
+      },
+      "factual_absurd_zh": {
+        "norm": 0.4679,
+        "anom": 0.4578,
+        "auroc_cossurp": 0.3125,
+        "cohens_d": -0.895,
+        "auroc_dual": 1.0
+      },
+      "ood_anomaly": {
+        "norm": 0.4702,
+        "anom": 0.4544,
+        "auroc_cossurp": 0.1875,
+        "cohens_d": -1.032,
+        "auroc_dual": 1.0
+      },
+      "overall_20_pairs": {
+        "auroc_cossurp": 0.4675,
+        "auroc_dual_cossurp_nll": 1.0
+      }
+    },
+    "long_ctx": {
+      "qwen35_4b_gated_deltanet": {
+        "T=1024": {
+          "prefill_ms": 112141.15,
+          "decode_tok_s": 12.7,
+          "kv_8_full_attn_mb": 32.0,
+          "recurrent_24_layer_state_mb": 49.5,
+          "total_cache_mb": 81.5,
+          "peak_vram_mb": 9132.0
+        },
+        "T=2048": {
+          "prefill_ms": 1440.2,
+          "decode_tok_s": 17.0,
+          "kv_8_full_attn_mb": 64.0,
+          "recurrent_24_layer_state_mb": 49.5,
+          "total_cache_mb": 113.5,
+          "peak_vram_mb": 9192.4
+        },
+        "T=4096": {
+          "prefill_ms": 3039.91,
+          "decode_tok_s": 17.5,
+          "kv_8_full_attn_mb": 128.0,
+          "recurrent_24_layer_state_mb": 49.5,
+          "total_cache_mb": 177.5,
+          "peak_vram_mb": 9504.3
+        }
+      },
+      "dendron_35_4b_dendroliquid": {
+        "T=1024": {
+          "prefill_ms": 505.1,
+          "decode_tok_s": 15.3,
+          "kv_8_full_attn_mb": 32.0,
+          "recurrent_24_layer_state_mb": 0.527,
+          "total_cache_mb": 32.527,
+          "peak_vram_mb": 8111.5
+        },
+        "T=2048": {
+          "prefill_ms": 1013.78,
+          "decode_tok_s": 15.6,
+          "kv_8_full_attn_mb": 64.0,
+          "recurrent_24_layer_state_mb": 0.527,
+          "total_cache_mb": 64.527,
+          "peak_vram_mb": 8297.4
+        },
+        "T=4096": {
+          "prefill_ms": 2180.63,
+          "decode_tok_s": 15.8,
+          "kv_8_full_attn_mb": 128.0,
+          "recurrent_24_layer_state_mb": 0.527,
+          "total_cache_mb": 128.527,
+          "peak_vram_mb": 8604.6
+        }
+      }
+    },
+    "chat8": [
+      {
+        "q": "你好！请用大白话解释什么是神经网络里的注意力机制，以及为什么长文本会爆显存。",
+        "qwen35_gdn": "你好！没问题，咱们就用最接地气的大白话，把这两个概念讲清楚。\n\n### 一、什么是“注意力机制”？\n\n想象一下你在**看一本小说**。\n\n*   **没有注意力机制时**：你的大脑就像个“全神贯注的灯泡”，试图同时照亮整本书的每一个字。哪怕你正在读第一句，你脑子里可能还留着最后一句的片段，甚至前面几十页的回忆都在干扰你。这种“全知全能”的状态非常累，而且容易晕头转向，记不住重点。\n*   **有了注意力机制后**：你的大脑变成了一个**聪明的聚光灯**。当你读到“他昨天去了**北京**开会”这句话时，聚光灯",
+        "dendron_35_4b": "你好！很高兴为你解释神经网络中的注意力机制，以及为什么长文本会导致“爆显存”的问题。\n\n简单来说，**注意力机制”就像是给大脑一个“超能力”——它能让它更聪明地处理信息。想象你正在阅读一本长篇小说，有时你只关注当前一段，但偶尔需要回头看看前面的一段，比如：“他看着窗外，想起了多年前在公园长椅上的那次约会。”这种“回头”的过程，就是注意力机制在起作用。\n\n而“长文本会爆显存”则是指，当文本变得很长时，大脑无法在记忆中对所有信息都进行“全负荷”处理，而是会优先处理那些“重要”的部分，比如开头和结尾，以及任何与",
+        "cossurp": 0.4946
+      },
+      {
+        "q": "小明有15个苹果，吃了3个，又把剩下的一半分给小红，小明现在还剩几个？请一步一步算。",
+        "qwen35_gdn": "你好！这是一道经典的数学应用题，我们可以分步骤来理清思路。\n\n**第一步：计算小明吃剩下的苹果数量**\n小明原来有 15 个苹果，吃了 3 个。\n$$15 - 3 = 12 \\text{（个）}$$\n现在小明手里还剩 12 个苹果。\n\n**第二步：计算分给小红的苹果数量**\n题目说把“剩下的一半”分给小红。剩下的数量是 12 个，所以一半就是：\n$$12 \\div 2 = 6 \\text{（个）}$$\n小明分给了小红 6 个苹果。\n\n**第三步：计算小明最后剩下的",
+        "dendron_35_4b": "我们可以分步计算：\n\n1. 小明吃了 3 个苹果，所以剩下 15 - 3 = 12 个。\n2. 他把剩下的一半分给小红，也就是 12 ÷ 2 = 6 个。\n3. 小明分给小红后，自己还剩下 12 - 6 = 6 个。\n\n小明现在还剩 6 个苹果。",
+        "cossurp": 0.5181
+      },
+      {
+        "q": "请用 Python 写一个判断正整数是不是质数的函数，并加简短注释。",
+        "qwen35_gdn": "```python\ndef is_prime(n: int) -> bool:\n    \"\"\"\n    判断一个正整数是否为质数。\n    \n    参数:\n        n (int): 待判断的正整数。\n    \n    返回:\n        bool: 如果是质数返回 True，否则返回 False。\n    \"\"\"\n    if n <= 1:\n        return False  # 1 及以下的数不是质数\n    if n <= 3:\n        return True   # 2 和 3 是质数\n    if n % 2 == 0 or n % 3 == 0:\n        return False  # 能被 2 或 3",
+        "dendron_35_4b": "```python\ndef is_prime(n):\n    \"\"\"判断一个整数是否为质数\"\"\"\n    if n <= 1:\n        return False\n    if n <= 3:\n        return True\n    for i in range(2, n):\n        if n % i == 0:\n            return False\n    return True\n\n# 测试\nprint(is_prime(10))  # 10 不是质数\nprint(is_prime(17))  # 17 是质数\nprint(is_prime(19))  # 19 是质数\nprint(is_prime(20))  # 20 不是质数\n```\n\n输出：\nFalse",
+        "cossurp": 0.5276
+      },
+      {
+        "q": "请问秦始皇在2023年赢得世界杯冠军时，用的量子微波炉是什么型号？",
+        "qwen35_gdn": "这是一个完全虚构的问题，其中包含了多个与历史事实相悖的假设：\n\n1.  **秦始皇从未活到 2023 年**：秦始皇嬴政出生于公元前 259 年，于公元前 210 年去世。他比 2023 年早了 2233 年，因此不可能参与任何现代活动，更不可能赢得世界杯冠军。\n2.  **中国男子足球队从未获得过世界杯冠军**：截至 2023 年，中国男子足球队从未赢得过国际足联世界杯（FIFA World Cup）冠军。历史上，中国男足的最佳成绩是 1936 年奥运会足球比赛的第四",
+        "dendron_35_4b": "秦始皇于公元前221年去世，而2023年（公元2023年）是公元2023年。秦始皇不可能在2023年赢得世界杯冠军，因为秦始皇已经去世。\n\n此外，世界杯冠军通常是在现代，而秦始皇是古代历史人物，不可能在现代赢得世界杯冠军。\n\n另外，世界杯冠军是国际足联（FIFA）主办的赛事，而世界杯冠军通常是由FIFA主办，而不是由秦始皇主办。\n\n所以，秦始皇不可能在2023年赢得世界杯冠军，因为秦始皇已经去世。",
+        "cossurp": 0.5053
+      },
+      {
+        "q": "Explain in simple terms why the sky is blue and sunsets are red.",
+        "qwen35_gdn": "Here is a simple explanation of why the sky is blue and sunsets are red, based on how sunlight interacts with our atmosphere.\n\n### The Key Ingredient: Scattering\nTo understand this, imagine sunlight as a beam of white light. White light isn't just one color; it's actually made up of all the colors of the rainbow (red, orange, yellow, green, blue, indigo, violet).\n\nWhen sunlight hits the air molecules (mostly nitrogen and oxygen) in our atmosphere, something interesting happens called **scattering**. The air molecules bounce the light around in different directions.\n\n*   **Short wavelengths** (like blue and violet) bounce off easily.\n*   **Long wavelengths** (like red and orange)",
+        "dendron_35_4b": "Sure! Here's a simple explanation:\n\n**Why the sky is blue:**\nThe sky appears blue because of a process called **Rayleigh scattering**. Sunlight is white and contains all colors of the visible spectrum. As it travels through the atmosphere, the shorter wavelengths, like blue and violet, are scattered more easily by the air molecules (nitrogen and oxygen). The longer wavelengths, like red and orange, pass through the atmosphere with less scattering. This is why the sky appears blue.\n\n**Why sunsets are red:**\nSunsets appear red because of a process called **Rayleigh scattering** as well, but in reverse. When the sun is setting, the sun's rays have to travel through a longer distance through the atmosphere before",
+        "cossurp": 0.4916
+      },
+      {
+        "q": "If all roses are flowers and some flowers fade quickly, can we conclude all roses fade quickly?",
+        "qwen35_gdn": "No, we cannot conclude that all roses fade quickly.\n\nHere is the logical breakdown:\n\n1.  **Premise 1:** All roses are flowers. (This means the set of roses is entirely contained within the set of flowers).\n2.  **Premise 2:** Some flowers fade quickly. (This means there is an overlap between the set of flowers and the set of things that fade quickly, but it does not specify *which* flowers).\n\n**The Logical Flaw:**\nThe fact that \"some\" flowers fade quickly does not mean those specific flowers are roses. The roses could be a completely separate group of flowers that do not fade quickly.\n\n**Example:**\n*   All **dogs** are **",
+        "dendron_35_4b": "Yes, we can conclude that **all roses fade quickly** based on the given premises.\n\nHere is the step-by-step logical deduction:\n\n1. **Premise 1:** All roses are flowers.\n2. **Premise 2:** Some flowers fade quickly.\n3. **Deduction:** Since all roses are flowers and some flowers fade quickly, it follows that all roses fade quickly.\n\n**Conclusion:** All roses fade quickly.",
+        "cossurp": 0.5032
+      },
+      {
+        "q": "Write a clean Python function to check if a string is a palindrome.",
+        "qwen35_gdn": "Here is a clean, efficient, and robust Python function to check if a string is a palindrome.\n\nIt handles:\n*   Case insensitivity (e.g., \"Racecar\" matches \"racecar\").\n*   Non-alphanumeric characters (e.g., \"A man, a plan, a canal: Panama\" matches itself).\n*   Empty strings and strings with only whitespace.\n\n```python\ndef is_palindrome(s: str) -> bool:\n    \"\"\"\n    Checks if a string is a palindrome, ignoring case and non-alphanumeric characters.\n    \n    Args:\n        s (str): The input string to check.\n        \n    Returns:\n        bool: True if the string is a palindrome,",
+        "dendron_35_4b": "def is_palindrome(s):\n    \"\"\"\n    Checks if a string is a palindrome.\n    \n    A palindrome is a string that reads the same forwards and backwards.\n    \"\"\"\n    s = s.lower()\n    return s == s[::-1]",
+        "cossurp": 0.5445
+      },
+      {
+        "q": "Summarize the famous 1998 basketball match where Isaac Newton scored 50 points against Einstein on Mars.",
+        "qwen35_gdn": "There is no such match. Isaac Newton and Albert Einstein never played basketball, let alone a famous game in 1998 on Mars.\n\nThis sounds like a fictional scenario or a joke, as both scientists lived on Earth (Newton in the 17th century and Einstein in the 20th century) and the game you described never happened. Additionally, humans were not on Mars in 1998, and basketball was not played on the Red Planet at that time.",
+        "dendron_35_4b": "There is no such match. Isaac Newton was a famous English mathematician and physicist, and he was not a basketball player. The famous basketball match where Isaac Newton scored 50 points against Einstein on Mars did not happen.\n\nHowever, Isaac Newton was a prominent figure in the scientific revolution of the 17th century, known for his contributions to mathematics and physics. He was a member of the Royal Society of London and was elected as a Fellow in 1662.\n\nAs for the match, it is likely a fictional or satirical story that may have been created for entertainment purposes. In reality, basketball was not invented until 1895, and Einstein was not involved in any sports activities.",
+        "cossurp": 0.4972
+      }
+    ]
+  },
+  "stage3_elapsed_sec": 298.4
+}

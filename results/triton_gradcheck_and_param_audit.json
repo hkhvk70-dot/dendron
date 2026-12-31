@@ -1,0 +1,44 @@
+{
+  "gpu": "NVIDIA GeForce RTX 5070 Ti Laptop GPU",
+  "triton_fp32_gradcheck": {
+    "cfc_scan": {
+      "fwd_max_abs_err": 7.152557373046875e-07,
+      "bwd_max_abs_err": 9.5367431640625e-07
+    },
+    "nmda4_packed": {
+      "fwd_max_abs_err": 8.344650268554688e-07,
+      "bwd_max_abs_err": 2.384185791015625e-06
+    },
+    "apical_coincidence": {
+      "fwd_max_abs_err": 9.5367431640625e-07,
+      "bwd_max_abs_err": 0.0001068115234375
+    },
+    "overall_max_bwd_abs_err": 0.0001068115234375
+  },
+  "exact_parameter_audit": {
+    "qwen25_3b_instruct": {
+      "total_params": 3085938688,
+      "per_gqa_attn_layer_params": 9439744,
+      "27_gqa_layers_params": 254873088,
+      "dendron_3b_per_mixer_params": 16787969,
+      "dendron_3b_27_mixers_params": 453275163,
+      "dendron_3b_total_params": 3284340763,
+      "param_delta": 198402075
+    },
+    "qwen35_4b": {
+      "total_multimodal_params": 4539265536,
+      "vision_tower_params": 333514240,
+      "text_backbone_params": 4205751296,
+      "per_gdn_layer_params": 42139840,
+      "24_gdn_layers_params": 1011356160,
+      "per_full_attn_layer_params": 36700672,
+      "per_mlp_layer_params": 70778880,
+      "dendron_35_4b_per_mixer_params": 24260865,
+      "dendron_35_4b_24_mixers_params": 582260760,
+      "dendron_35_4b_text_params": 3776655896,
+      "dendron_35_4b_total_multimodal_params": 4110170136,
+      "param_delta": -429095400,
+      "fp16_weight_mib_delta": -818.43
+    }
+  }
+}

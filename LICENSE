@@ -1,0 +1,27 @@
+Apache License
+Version 2.0, January 2004
+http://www.apache.org/licenses/
+
+Copyright 2026 Huan
+
+Licensed under the Apache License, Version 2.0 (the "License");
+you may not use this file except in compliance with the License.
+You may obtain a copy of the License at
+
+    http://www.apache.org/licenses/LICENSE-2.0
+
+Unless required by applicable law or agreed to in writing, software
+distributed under the License is distributed on an "AS IS" BASIS,
+WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+See the License for the specific language governing permissions and
+limitations under the License.
+
+------------------------------------------------------------------------
+MODEL WEIGHT LICENSING NOTICE:
+- All source code, custom Triton CUDA kernels, tabula-rasa checkpoints
+  (Dendron-15.7M, Dendron-38.3M, Dendron-150M, Dendron-400M), and
+  Dendron-3.5-4B(-WallClock) / Dendron-4-35B-A3B(-WallClock) delta weights
+  (built on Apache-2.0 Qwen/Qwen3.5-4B and Qwen/Qwen4-35B-A3B)
+  are licensed under Apache License 2.0.
+- Dendron-3B delta weights (built on Qwen/Qwen2.5-3B-Instruct) inherit
+  the upstream Qwen Research License.

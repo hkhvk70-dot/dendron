@@ -1,0 +1,818 @@
+\documentclass[10pt,a4paper]{article}
+
+% Toggle \anonymoustrue for double-blind submission, \anonymousfalse for arXiv / Zenodo preprint
+\newif\ifanonymous
+\anonymousfalse
+
+\usepackage[margin=0.88in]{geometry}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{multirow}
+\usepackage{enumitem}
+\usepackage{placeins}
+\usepackage{xcolor}
+\usepackage{hyperref}
+\usepackage{microtype}
+
+\setlength{\emergencystretch}{2.5em}
+\setlength{\parskip}{3.5pt}
+\setlength{\parindent}{1.2em}
+
+\ifanonymous
+\hypersetup{
+  colorlinks=true,
+  linkcolor=blue!60!black,
+  citecolor=blue!60!black,
+  urlcolor=blue!60!black,
+  pdftitle={Dendron: Diagonal Continuous-Time Liquid Sequence Mixers and Scale-Normalized Active Dendritic Predictive Coding},
+  pdfauthor={Anonymous Author(s)}
+}
+\else
+\hypersetup{
+  colorlinks=true,
+  linkcolor=blue!60!black,
+  citecolor=blue!60!black,
+  urlcolor=blue!60!black,
+  pdftitle={Dendron: Diagonal Continuous-Time Liquid Sequence Mixers and Scale-Normalized Active Dendritic Predictive Coding},
+  pdfauthor={Huan}
+}
+\fi
+
+\theoremstyle{remark}
+\newtheorem{remark}{Remark}
+
+\title{\textbf{Dendron: Diagonal Continuous-Time Liquid Sequence Mixers, Wall-Clock Physical Time Grounding, and Scale-Normalized Active Dendritic Predictive Coding from Tabula-Rasa Pretraining to 35B-A3B MoE Transplantation}}
+
+\ifanonymous
+\author{\textbf{Anonymous Author(s)} \\
+Under Double-Blind Review}
+\else
+\author{\textbf{Huan} \\
+Independent Researcher \\
+\url{https://github.com/hkhvk70-dot/dendron} \quad $\cdot$ \quad \url{https://huggingface.co/Huan111111/Dendron}}
+\fi
+
+\date{December 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Hybrid subquadratic language models increasingly interleave linear-complexity recurrent mixers with sparse full-attention layers, exemplified by $3\!:\!1$ schedules such as \texttt{Qwen3.5-4B} ($24$ matrix-valued \texttt{Gated DeltaNet} layers + $8$ full-attention layers). However, two-dimensional Delta-rule associative states allocate $49.500\,\text{MiB}$ across $24$ layers at batch size $B\!=\!1$ ($557{,}056$ scalars/layer, growing to $1.55\,\text{GiB}$ at $B\!=\!32$). Once $25\%$ full-attention layers already provide exact global retrieval, we ask how much capability can be retained when the remaining $75\%$ sequence mixers are replaced by diagonal one-dimensional continuous-time vector recurrences equipped with layer-local predictive coding. We introduce \textbf{\texttt{Dendron}}, a $3\!:\!1$ hybrid pairing (i) hardware-fused chunk-parallel diagonal continuous-time liquid sequence mixers, (ii) $25\%$ \texttt{QK-RMSNorm} rotary attention, and (iii) two-compartment \textbf{Scale-Normalized Active Dendritic} predictive coding with a width-scaled coincidence gate and asymmetric stop-gradient anti-collapse loss. Across six experiments ($32.4$ \texttt{A100-80GB} plus $8.9$ \texttt{A100-40GB} GPU-hours total), we find: (1) Three custom Triton CUDA kernels with analytical backward passes accelerate isolated liquid scan Fwd+Bwd by $19.1\times$--$26.2\times$, cut training VRAM by $66\%$--$71\%$, and overtake fused \texttt{Llama}-SDPA full-model training throughput for $T \ge 1024$ ($+36.9\%$ hybrid at $T\!=\!4096$). (2) Scale normalization---via either $L_2$-relative MSE or unit-sphere cosine surprise $S_{\cos,t} = 1 - \langle \hat{v}_{b,t}, \hat{v}_{a,t} \rangle$---eliminates basal norm-shrinkage inversion under mid-sequence scrambling (\texttt{AUROC} $0.702 \to 1.000$ at $38\text{M}$), while multi-scale probing exposes a \emph{predictive-coding repetition (``dark-room'') trap} on repetitive symbols (\texttt{AUROC} $0.00$--$0.25$). Standalone hidden-layer $S_{\cos}$ achieves $1.000$ \texttt{AUROC} across three regimes in tabula-rasa \texttt{Dendron-400M}, attenuates to $0.4675$ pooled \texttt{AUROC} in dense frozen-MLP $4\text{B}$ transplants, and partially recovers to $\mathbf{0.6750}$ pooled ($\mathbf{0.7250}$ macro; $1.000$ on EN/ZH mid-sequence derailment and $0.875$ on ZH absurdity) when $4$-stream Hyper-Connections adapt in $35\text{B-A3B}$ MoE transplants. (3) Tabula-rasa bilingual pretraining scales from $144.9\text{M}$ ($1.0\text{B}$ tokens) to $389.3\text{M}$ ($5.0\text{B}$ tokens), reducing 24-chunk held-out perplexity ($\text{ZH}: 19.88 \to 13.20$; $\text{EN}: 23.46 \to 14.54$) and cutting $T\!=\!4096$ inference cache by $74.94\%$ ($582.8 \to 146.0\,\text{MiB}$, constant $0.357\,\text{MiB}$ state). (4) Surgical transplantation linearizes $27/36$ attention layers of \texttt{Qwen2.5-3B-Instruct} in $63.5\,\text{min}$ (\texttt{Dendron-3B}, $-74.79\%$ cache at $T\!=\!8192$) and replaces all $24$ \texttt{Gated DeltaNet} layers of \texttt{Qwen3.5-4B} ($4.54\text{B} \to 4.11\text{B}$ params, $-42.4\%$ mixer params, $40.96\text{M}$ tokens), compressing 24-layer recurrent state by $\mathbf{93.9\times}$ ($49.500 \to \mathbf{0.527\,\text{MiB}}$) and retaining $\sim 91\%$ on \texttt{ARC-Easy}/\texttt{HellaSwag} ($49.4\%$ vs.\ $48.1\%$ \texttt{C-Eval} ZH) alongside a $-15.0$-point trade-off on \texttt{Winogrande}. (5) Equipping both \texttt{Dendron-3.5-4B} ($24\text{L}$) and \texttt{Dendron-4-35B-A3B} ($30\text{L}$) with an exact silent-interval physical ODE operator \texttt{advance\_wall\_clock}$(\Delta t_{\text{sec}})$ ($\tau_{\text{wall}} \in [1\,\text{s}, 7\,\text{d}]$) preserves bit-exact $\Delta t\!=\!0$ outputs ($\max|\Delta\text{logit}| = 0.00$) while raising held-out \emph{zero-timestamp} physical elapsed-duration accuracy from $20.0\%$ (static ceiling) to $\mathbf{62.0\%}$ ($4\text{B}$) and $\mathbf{56.0\%}$ ($35\text{B-A3B}$, $N\!=\!50$ unseen trials each). (6) Streaming surgical transplantation on a single \texttt{A100-40GB} (\texttt{NF4-Group32} frozen routed experts + \texttt{CPU-INT8} $160\text{M}$-row PLE) replaces all $30$ \texttt{Gated DeltaNet} layers of \texttt{Qwen4-35B-A3B} (\textbf{\texttt{Dendron-4-35B-A3B}}, $-34.65\%$ mixer params) in $1.11\text{M}$ distillation tokens, shrinking 30-layer recurrent state by $\mathbf{88.4\times}$ ($62.156 \to \mathbf{0.703\,\text{MiB}}$; $-1.92\,\text{GiB}$ at $B\!=\!32$) and retaining $\mathbf{91.9\%}$--$\mathbf{94.4\%}$ ($n\!=\!100$) / $\mathbf{87.9\%}$ ($n\!=\!300$) on \texttt{HellaSwag}, $\mathbf{88.2\%}$ on \texttt{ARC-Easy} ($67.0\%$ vs.\ $76.0\%$), $\mathbf{88.6\%}$ on \texttt{Winogrande} ($62.0\%$ vs.\ $70.0\%$), and $\mathbf{79.6\%}$ on \texttt{C-Eval} ZH ($54.4\%$ vs.\ $68.4\%$).
+\end{abstract}
+
+\section{Introduction}
+\label{sec:intro}
+
+Autoregressive Transformers \cite{vaswani2017attention,touvron2023llama} excel at exact in-context retrieval but incur $\mathcal{O}(T)$ key-value (KV) cache growth during decoding and $\mathcal{O}(T^2)$ prefill cost. To combine constant-memory recurrence with exact token recall, recent architectures adopt \emph{hybrid layer schedules} interleaving $75\%$--$87.5\%$ subquadratic sequence mixers with $12.5\%$--$25\%$ full-attention layers \cite{lieber2024jamba,ren2024samba,waleffe2024mamba,dong2024hymba}. Exemplifying this paradigm, \texttt{Qwen3.5-4B} \cite{qwen35_2026} natively pretrains a $3\!:\!1$ schedule pairing $24$ matrix-valued \texttt{Gated DeltaNet} linear-attention layers \cite{yang2024deltanet,yang2024gateddeltanet} with $8$ gated full-attention layers.
+
+While matrix-valued outer-product recurrences ($S_t \in \mathbb{R}^{H \times d_k \times d_v}$) substantially strengthen associative key-value recall compared to vector-state RNNs, they raise three practical and architectural questions:
+\begin{enumerate}[leftmargin=1.8em,itemsep=2pt,topsep=2pt]
+    \item \textbf{Recurrent State and Parameter Overhead Inside $3\!:\!1$ Hybrids:} In \texttt{Qwen3.5-4B} ($4.54\text{B}$ total multimodal parameters; $4.21\text{B}$ text backbone), the $24$ \texttt{Gated DeltaNet} layers contain $1.01\text{B}$ parameters ($42.14\text{M}$/layer) and maintain $[32, 128, 128]$ FP32 matrix states plus $[8192, 4]$ FP16 convolution buffers totaling $49.500\,\text{MiB}$ at batch size $B\!=\!1$ ($557{,}056$ state scalars/layer). Under multi-stream serving or tree-search rollouts ($B\!=\!32$), this recurrent state alone occupies $1{,}584\,\text{MiB}$ ($1.55\,\text{GiB}$) atop the $8$ full-attention KV caches. Once $25\%$ full-attention layers are already present to handle global key-value lookup, how much downstream quality is preserved if the $24$ matrix-state mixers are replaced by compact diagonal $1\text{D}$ vector-state mixers using $42.4\%$ fewer mixer parameters and nearly two orders of magnitude less recurrent state?
+    \item \textbf{Portability Without Custom C++ Wheel Toolchains:} High-throughput training and prefill for modern linear-attention hybrids typically rely on compiled C++/CUDA extensions (e.g., \texttt{causal-conv1d} and specialized matrix-state kernels), falling back to slow reference paths on older or consumer GPUs where prebuilt wheels are unavailable.
+    \item \textbf{Layer-Local Predictive-Coding Telemetry and Its Failure Modes:} Standard sequence mixers and MLPs propagate activations purely bottom-up. Inspired by cortical pyramidal neurons that compare bottom-up basal drive against top-down apical expectations \cite{larkum2013cellular,rao1999predictive,iyer2022avoiding}, embedding local predictive coding inside deep language models offers potential hidden-layer anomaly telemetry prior to vocabulary projection, yet its scaling pathologies---such as norm shrinkage, representational collapse, and degenerate repetition traps---remain poorly characterized at billion-parameter scales.
+\end{enumerate}
+
+We investigate these questions through \textbf{\texttt{Dendron}}, evaluated across six progressive experiments (totaling $10.1$ minutes on a $12\,\text{GiB}$ laptop GPU, $32.4$ cloud \texttt{A100-SXM4-80GB} GPU-hours, $8.9$ cloud \texttt{A100-SXM4-40GB} GPU-hours, and $5$ minutes on \texttt{T4-16GB}; note that throughout this paper we report exact binary memory units, $1\,\text{MiB} = 2^{20}\,\text{B}$ and $1\,\text{GiB} = 2^{30}\,\text{B}$):
+\begin{itemize}[leftmargin=1.6em,itemsep=2.5pt,topsep=2pt]
+    \item \textbf{Hardware-Fused Diagonal Continuous-Time Liquid \& Active-Dendritic Triton Kernels (Section~\ref{sec:method}, Experiment~1):} We formulate a diagonal input-dependent continuous-time gated linear recurrence---inspired by continuous-time \texttt{CfC} dynamics \cite{hasani2021liquid,hasani2022cfc} and structurally related to diagonal gated linear RNNs (\texttt{RG-LRU}/\texttt{Griffin} \cite{de2024griffin}, \texttt{HGRN} \cite{qin2023hgrn,qin2024hgrn2}, \texttt{GLA} \cite{yang2024gla}, \texttt{minGRU} \cite{feng2024were})---paired with two-compartment active dendritic predictive coding. Three zero-copy Triton CUDA kernels with analytical backward passes yield $19.1\times$--$26.2\times$ isolated scan speedups, reduce training VRAM by $66.3\%$--$71.0\%$ vs.\ eager PyTorch, and surpass fused \texttt{Llama}-SDPA full-model training throughput for $T \ge 1024$ without external C++ extensions.
+    \item \textbf{Scale-Normalized Predictive Coding, Dark-Room Repetition Trap, and Frozen-MLP Attenuation (Sections~\ref{sec:dendrite_theory} \& \ref{sec:telemetry}):} We show that mid-sequence corruption shrinks basal $L_2$ norms ($2.15 \to 2.02$), degrading unnormalized Euclidean MSE (\texttt{AUROC} $0.7023$), whereas scale normalization via either $L_2$-relative MSE or unit-sphere cosine surprise $S_{\cos}$ restores $1.0000$ \texttt{AUROC}. Across $400\text{M}$--$4\text{B}$ models, we document an empirical \emph{active-inference dark-room trap} \cite{friston2012darkroom} where repetitive symbol runs (\texttt{\#\#\#===000}) yield lower local surprise than natural prose (\texttt{AUROC} $0.00$--$0.25$). We also report an important architectural contrast: standalone $S_{\cos}$ achieves $1.0000$ \texttt{AUROC} on three semantic/absurdity regimes when dendrites reside in every FFN (Mode~A, $400\text{M}$), but drops to $0.4675$ pooled \texttt{AUROC} when restricted to transplanted mixer branches alongside frozen teacher MLPs (Mode~B, $4\text{B}$), where token-level $\text{NLL}$ dominates static anomaly detection.
+    \item \textbf{Tabula-Rasa Pretraining up to $389.3\text{M}$ Parameters and $5.0\text{B}$ Bilingual Tokens (Section~\ref{sec:from_scratch}, Experiments~1--2):} From $100\%$ random initialization and a from-scratch $32{,}768$-vocab bilingual BPE tokenizer, \texttt{Dendron} scales stably from $144.9\text{M}$ ($1.0\text{B}$ tokens) to $389.3\text{M}$ ($5.0\text{B}$ tokens + $1{,}600$ Chat SFT steps), lowering 24-chunk held-out perplexity from $19.88 \to 13.20$ (ZH) and $23.46 \to 14.54$ (EN) while cutting $T\!=\!4096$ inference cache by $\mathbf{74.94\%}$ ($582.75 \to 146.05\,\text{MiB}$, constant $0.357\,\text{MiB}$ state).
+    \item \textbf{Surgical Transplantation at $3\text{B}$ and 24-Layer \texttt{Gated DeltaNet} Replacement at $4\text{B}$ (Section~\ref{sec:transplant}, Experiments~3--4):} Using two-stage \texttt{MOHAWK}-style distillation \cite{bick2024mohawk}, \texttt{Dendron-3B} replaces $27/36$ attention layers of \texttt{Qwen2.5-3B-Instruct} ($3.09\text{B} \to 3.28\text{B}$ params) in $63.5\,\text{min}$ ($19.66\text{M}$ tokens), achieving $65.0\%$ vs.\ $67.0\%$ on \texttt{ARC-Easy} and $-74.79\%$ cache at $T\!=\!8192$. In Experiment~4, \texttt{Dendron-3.5-4B} replaces all $24$ \texttt{Gated DeltaNet} layers of \texttt{Qwen3.5-4B} ($4.54\text{B} \to 4.11\text{B}$ params; $-429.1\text{M}$ mixer parameters, $40.96\text{M}$ tokens), shrinking 24-layer recurrent state by $\mathbf{93.9\times}$ ($49.500 \to \mathbf{0.527\,\text{MiB}}$; $57.3\times$ fewer scalars), saving $0.88$--$1.00\,\text{GiB}$ peak FP16 VRAM ($-818.4\,\text{MiB}$ weights + $-49.0\,\text{MiB}$ state + activation savings), retaining statistical parity on \texttt{C-Eval} ZH ($49.4\%$ vs.\ $48.1\%$) and $\sim 91\%$ on \texttt{ARC-Easy}/\texttt{HellaSwag} ($61.0\%$ vs.\ $67.0\%$), while candidly documenting a $15.0$-point drop on \texttt{Winogrande} ($72.0\% \to 57.0\%$).
+    \item \textbf{Zero-Timestamp Physical Wall-Clock ODE Grounding and Single-\texttt{A100-40GB} $35\text{B-A3B}$ MoE Transplantation (Section~\ref{sec:wallclock_and_35b}, Experiments~5--6):} Because diagonal liquid channels are continuous-time ODE integrators, we equip both \texttt{Dendron-3.5-4B} ($24\text{L}$) and \texttt{Dendron-4-35B-A3B} ($30\text{L}$) with an exact silent-interval physical clock operator \texttt{advance\_wall\_clock}$(\Delta t_{\text{sec}})$ ($\tau_{\text{wall}} \in [1\,\text{s}, 7\,\text{days}]$, $\max|\Delta\text{logit}| = 0.00$ at $\Delta t\!=\!0$), reaching $\mathbf{62.0\%}$ ($4\text{B}$) and $\mathbf{56.0\%}$ ($35\text{B-A3B}$, checkpointed MoE training peak VRAM $\mathbf{23.94\,\text{GiB}}$) vs.\ $20.0\%$ static ceiling on $50$ unseen zero-timestamp physical duration trials, and package both \texttt{Dendron-400M} and \texttt{Dendron-3.5-4B-WallClock} into turnkey Hugging Face \texttt{.safetensors} repositories. In Experiment~6, we scale surgical transplantation to the $40$-layer sparse MoE \texttt{Qwen/Qwen4-35B-A3B} \cite{qwen4_2026} ($30$ \texttt{Gated DeltaNet} + $10$ QSA-Indexer full-attention layers, $256$ routed experts, $4$-stream Hyper-Connections, $160\text{M}$-row N-gram PLE) on a single \texttt{A100-40GB} GPU by keeping frozen routed experts in \texttt{NF4-Group32} ($16.88\,\text{GiB}$ VRAM) and static PLE in \texttt{CPU-INT8} ($19.37\,\text{GiB}$ RAM). Over $0.91\text{M} \to 1.11\text{M}$ distillation tokens, \textbf{\texttt{Dendron-4-35B-A3B}} compresses 30-layer recurrent state by $\mathbf{88.4\times}$ ($62.156 \to \mathbf{0.703\,\text{MiB}}$; $-1.92\,\text{GiB}$ at $B\!=\!32$), retains $\mathbf{87.85\%}$ ($n\!=\!300$) / $\mathbf{91.89\%}$--$\mathbf{94.44\%}$ ($n\!=\!100$) on \texttt{HellaSwag}, $\mathbf{88.16\%}$ on \texttt{ARC-Easy}, $\mathbf{88.57\%}$ on \texttt{Winogrande}, and $\mathbf{79.63\%}$ on \texttt{C-Eval} ZH, and demonstrates partial recovery of standalone dendritic $S_{\cos}$ (\texttt{AUROC} $\mathbf{0.6750}$ pooled / $\mathbf{0.7250}$ macro; $1.0000$ on EN/ZH mid-sequence derailment) when $4$-stream Hyper-Connections adapt.
+\end{itemize}
+
+\section{Related Work}
+\label{sec:related}
+
+\paragraph{Diagonal Gated Linear RNNs, Matrix-State Linear Attention, and Hybrid Schedules.}
+Modern subquadratic sequence mixers span two principal state families: (i) \emph{diagonal or vector-state gated linear recurrences}, including \texttt{RG-LRU}/\texttt{Griffin} \cite{de2024griffin}, \texttt{HGRN}/\texttt{HGRN2} \cite{qin2023hgrn,qin2024hgrn2}, and \texttt{minGRU} \cite{feng2024were}, which maintain $\mathcal{O}(D)$ per-layer vector states, and (ii) \emph{expanded or matrix-valued associative recurrences}, including \texttt{Mamba}/\texttt{Mamba-2} \cite{gu2022s4,gu2023mamba,dao2024mamba2}, \texttt{GLA} \cite{yang2024gla}, \texttt{RWKV-6/7} \cite{peng2023rwkv,peng2024eagle}, \texttt{xLSTM} \cite{beck2024xlstm}, and fast-weight Delta-rule networks (\texttt{DeltaNet}, \texttt{Gated DeltaNet}) \cite{schlag2021linear,yang2024deltanet,yang2024gateddeltanet}, which maintain $\mathcal{O}(H d_k d_v)$ matrix states. Because fixed-capacity states cannot perform unbounded exact copying \cite{jelassi2024repeat,waleffe2024mamba}, frontier hybrids interleave recurrent mixers with $12.5\%$--$25\%$ full-attention layers \cite{lieber2024jamba,ren2024samba,dong2024hymba,qwen35_2026}. Our Experiment~4 directly tests replacing \texttt{Qwen3.5-4B}'s $2\text{D}$ matrix-state \texttt{Gated DeltaNet} mixers with a continuous-time-inspired diagonal $1\text{D}$ gated linear recurrence while holding the $8$ full-attention layers and $32$ MLP weights frozen.
+
+\paragraph{Continuous-Time Liquid Networks and Parallel Prefix Scans.}
+Liquid Time-Constant (\texttt{LTC}) \cite{hasani2021liquid} and Closed-form Continuous-time (\texttt{CfC}) networks \cite{hasani2022cfc} model input-modulated membrane time constants via leaky-integrator ODEs, and commercial Liquid Foundation Models (\texttt{LFM}) \cite{liquidai2024lfm} have highlighted liquid architectures at scale. Rather than Hasani et al.'s three-backbone sigmoid-interpolated closed-form solver, \texttt{Dendron} adopts the exact zero-order-hold exponential integration of a diagonal continuous-time leaky ODE, yielding an affine first-order recurrence amenable to hardware-fused parallel prefix scans \cite{blelloch1990prefix,martin2018parallelizing} and exact $\mathcal{O}(1)$ autoregressive decoding.
+
+\paragraph{Cross-Architecture Distillation and Surgical Linearization.}
+\texttt{SUPRA} \cite{mercat2024linearizing}, \texttt{MambaInLlama} \cite{wang2024mambainllama}, \texttt{MOHAWK} \cite{bick2024mohawk}, and \texttt{LoLCATs} \cite{zhang2024lolcats} convert pretrained Transformers into subquadratic models via layer-wise hidden-state matching followed by end-to-end distillation. We apply this two-stage surgical protocol both to linearize $75\%$ of a pure GQA Transformer (\texttt{Qwen2.5-3B-Instruct} \cite{qwen25_2024}) in $1$ hour and to swap all $24$ \texttt{Gated DeltaNet} layers inside \texttt{Qwen3.5-4B} \cite{qwen35_2026}.
+
+\paragraph{Active Dendrites, Predictive Coding, and Hidden-State Telemetry.}
+Cortical pyramidal neurons integrate bottom-up basal inputs with top-down apical context via nonlinear branch conductances and coincidence gain modulation \cite{larkum2013cellular,chavlis2021dendritic,acharya2022dendritic}. In machine learning, Dendritic Gated Networks \cite{sezener2021rapid} and Numenta's Active Dendrites \cite{iyer2022avoiding} route context vectors to modulate feedforward units for continual learning and task switching, while supervised probes on internal LLM activations (e.g., \texttt{SAPLMA} \cite{azaria2023internal}) detect truthfulness shifts. \texttt{Dendron} instead embeds unsupervised self-predictive coding \cite{rao1999predictive,friston2010free} directly into each block via an asymmetric stop-gradient objective \cite{grill2020byol,chen2021simsiam}, uncovering a direct LLM manifestation of the active-inference ``dark-room problem'' \cite{friston2012darkroom} on repetitive sequences.
+
+\section{\texorpdfstring{Methodology: \texttt{Dendron} Architecture and Triton Kernels}{Methodology: Dendron Architecture and Triton Kernels}}
+\label{sec:method}
+
+A \texttt{Dendron} model of depth $L$ and hidden width $D$ follows a $3\!:\!1$ hybrid schedule: $25\%$ of blocks apply causal Grouped-Query or Multi-Head Rotary Self-Attention (\texttt{RoPE}) \cite{su2024roformer} with per-head \texttt{QK-RMSNorm} \cite{dehghani2023scaling}, while $75\%$ apply our diagonal continuous-time liquid sequence mixer. Residual blocks use pre-\texttt{RMSNorm} ($\epsilon = 10^{-6}$) and depth-scaled output initialization $\mathcal{N}(0, (0.02 / \sqrt{2L})^2)$.
+
+\subsection{Diagonal Continuous-Time Liquid Sequence Mixer}
+\label{sec:cfc_math}
+
+Motivated by the channel-wise leaky integrator ODE $dh(t)/dt = -\lambda(t)h(t) + \lambda(t)\phi(v(t))$ with rate $\lambda(t) = 1/\tau(t) > 0$, exact zero-order-hold integration over an input-dependent step $\Delta_t > 0$ produces the convex exponential recurrence $h_t = \exp(-\Delta_t \lambda_t) h_{t-1} + (1 - \exp(-\Delta_t \lambda_t))\phi(v_t)$, which defines a diagonal input-dependent gated linear RNN with decay $\alpha_t \in (0, 1)$.
+
+Given pre-normalized hidden states $x \in \mathbb{R}^{B \times T \times D}$ and inner width $d_{\text{in}}$, a bias-free projection produces $[v_{\text{raw}}, g_{\text{raw}}, \tau_{\text{raw}}, \Delta_{\text{raw}}] = W_{\text{in}} x \in \mathbb{R}^{B \times T \times 4d_{\text{in}}}$, followed by a causal depthwise short convolution ($k = 4$):
+\begin{equation}
+    v_t = \text{Conv1D}_{k=4}^{\text{causal}}(v_{\text{raw}})_t \in \mathbb{R}^{d_{\text{in}}}.
+\end{equation}
+We define a log-spaced base decay floor $\lambda^{\text{base}} \in \mathbb{R}^{d_{\text{in}}}$:
+\begin{equation}
+    \tau_j^{\text{base}} = 10^{\frac{j}{d_{\text{in}} - 1}\log_{10}(1024)} \in [1, 1024], \qquad \lambda_j^{\text{base}} = \frac{1}{\tau_j^{\text{base}}} \in [2^{-10}, 1], \qquad j \in \{0, \dots, d_{\text{in}}-1\},
+\end{equation}
+and compute the per-token step size $\Delta_t$, decay rate $\lambda_t$, and affine recurrence in FP32:
+\begin{align}
+    \Delta_t &= 0.25 + 0.75\,\text{softplus}(\Delta_{\text{raw},t} + b_\Delta), \qquad
+    \lambda_t = \lambda^{\text{base}} + 0.35\,\text{softplus}(\tau_{\text{raw},t} + b_\tau), \label{eq:cfc_gates} \\
+    \gamma_t &= \text{clip}\!\left(\Delta_t \odot \lambda_t,\; 10^{-4},\; 12.0\right), \qquad\;\;
+    \alpha_t = \exp(-\gamma_t), \qquad u_t = (1 - \alpha_t) \odot \text{SiLU}(v_t), \label{eq:cfc_alpha} \\
+    h_t &= \alpha_t \odot h_{t-1} + u_t \quad (h_0 = \mathbf{0}), \qquad\quad\;\;
+    \tilde{y}_t = h_t \odot \text{SiLU}(g_{\text{raw},t}), \qquad v_{\text{basal},t} = W_{\text{out}}\,\tilde{y}_t. \label{eq:cfc_rec}
+\end{align}
+
+\paragraph{Initialization vs.\ Asymptotic Memory Horizon.}
+Note that at step-$0$ zero initialization ($b_\Delta = b_\tau = \mathbf{0}$, $\mathbb{E}[\tau_{\text{raw}}] = \mathbb{E}[\Delta_{\text{raw}}] = 0$), $\text{softplus}(0) = \ln 2 \approx 0.6931$ yields $\Delta_0 \approx 0.770$ and $\lambda_{0,j} \approx \lambda_j^{\text{base}} + 0.2426$. Thus, at step~$0$, effective memory horizons $\tau_{\text{eff},0,j} = (\Delta_0 \lambda_{0,j})^{-1}$ start concentrated in a fast local window of $[0.87, 5.33]$ tokens across all channels; the log-spaced floor $\lambda_j^{\text{base}} \ge 1/1024$ specifies the \emph{asymptotic upper memory horizon} (allowing channels to open up to $\tau_{\text{eff}} \approx (0.25 \cdot 2^{-10})^{-1} = 4{,}096$ tokens as gradient descent drives $\tau_{\text{raw}} + b_\tau \ll 0$ and $\Delta_{\text{raw}} + b_\Delta \ll 0$). Empirically profiling the learned post-training $\tau_{\text{eff}}$ distribution is an important diagnostic left to follow-up analysis (Section~\ref{sec:limitations}).
+
+Because affine pairs compose associatively via $(\alpha_L, b_L) \oplus (\alpha_R, b_R) = (\alpha_R \odot \alpha_L,\; \alpha_R \odot b_L + b_R)$ \cite{blelloch1990prefix,martin2018parallelizing}, Eq.~\eqref{eq:cfc_rec} admits $\mathcal{O}(T)$ parallel scan evaluation during training/prefill and exact $\mathcal{O}(1)$ streaming decoding storing only $h_{t-1} \in \mathbb{R}^{d_{\text{in}}}$ (FP32) and $\text{conv\_buf} \in \mathbb{R}^{d_{\text{in}} \times 3}$ ($< 10^{-4}$ FP32 max error vs.\ uncached forward; bit-identical greedy generation).
+
+\subsection{Two-Compartment Scale-Normalized Active Dendrites}
+\label{sec:dendrite_theory}
+
+We deploy two-compartment active dendritic predictive coding in two structural modes depending on whether feedforward MLPs are trained from scratch or inherited frozen:
+\begin{itemize}[leftmargin=1.6em,itemsep=2pt,topsep=2pt]
+    \item \textbf{Mode A --- Tabula-Rasa Backbone (Experiments~1--2, Every-Layer FFN):} Every block's FFN is a \texttt{CosineActiveDendriticFFN}. Given normalized state $x_t \in \mathbb{R}^D$, the basal compartment projects $[a_t, b_t] = W_{\text{ab}} x_t$ across $K = 4$ parallel gated branches of width $d_b = d_{\text{branch\_total}} / 4$ (an abstract bilinear gating analogy to multi-branch dendritic integration \cite{chavlis2021dendritic,iyer2022avoiding}):
+    \begin{equation}
+        s_{\text{pre},t,i} = \sum_{k=1}^{4} \text{SiLU}(a_{t,i,k})\,\sigma(b_{t,i,k})\,\omega_{i,k}, \qquad v_{\text{basal},t} = W_{\text{soma}}\,s_{\text{pre},t} \in \mathbb{R}^D,
+        \label{eq:nmda4}
+    \end{equation}
+    with learnable branch scales $\omega \in \mathbb{R}^{d_b \times 4}$ initialized to $1$.
+    \item \textbf{Mode B --- Surgical Mixer Transplantation (Experiments~3--4):} To keep $100\%$ of pretrained teacher SwiGLU MLP projection matrices untouched, $v_{\text{basal},t} = W_{\text{out}}\,\tilde{y}_t \in \mathbb{R}^D$ is the transplanted liquid mixer output from Eq.~\eqref{eq:cfc_rec} and $x_t$ is the pre-mixer normalized hidden state.
+\end{itemize}
+
+In both modes, a bottleneck \emph{apical predictor} ($d_{\text{apical}} \ll D$) predicts the current basal vector strictly causally from the \emph{previous token's normalized state} $x_{t-1}$ ($x_0 = \mathbf{0}$, cached as a single vector \texttt{last\_x} during decoding):
+\begin{equation}
+    v_{\text{apical},t} = W_{\text{up}}\,\text{SiLU}(W_{\text{down}}\,x_{t-1}) \in \mathbb{R}^D.
+    \label{eq:apical}
+\end{equation}
+
+\begin{remark}[Basal Norm-Shrinkage Inversion of Unnormalized Euclidean Error]
+\label{rem:norm_shrink}
+Let clean in-distribution tokens satisfy $\|v_b\|_2 = \|v_a\|_2 = r$ with cosine similarity $c_{\text{id}}$, giving Euclidean squared error $\mathcal{E}_{\text{MSE}}^{\text{id}} = 2r^2(1 - c_{\text{id}})$. Under an abrupt mid-sequence token corruption at step $t$ (where clean $x_{t-1}$ keeps $\|v_{a,t}\|_2 = r$, while unaligned bottom-up features shrink $\|v_{b,t}\|_2 = \rho r$ with $\rho < 1$ and lower alignment $c_{\text{anom}} < c_{\text{id}}$), unnormalized Euclidean error $\mathcal{E}_{\text{MSE}}^{\text{anom}} = r^2(1 + \rho^2 - 2\rho c_{\text{anom}})$ inverts ($\mathcal{E}_{\text{MSE}}^{\text{anom}} < \mathcal{E}_{\text{MSE}}^{\text{id}}$) whenever $1 + \rho^2 - 2\rho c_{\text{anom}} < 2(1 - c_{\text{id}})$ (for example, at $c_{\text{id}} = 0.60, c_{\text{anom}} = 0.55, \rho = 0.45$, $0.7075 r^2 < 0.8000 r^2$). Normalizing out $\|v_{b,t}\|_2$---either via unit-sphere angular distance $S_{\cos,t} = 1 - \langle \hat{v}_{b,t}, \hat{v}_{a,t} \rangle$ or via $L_2$-normalized relative MSE $\|v_{b,t} - v_{a,t}\|_2^2 / (\|v_{b,t}\|_2^2 + \varepsilon)$---eliminates this norm-shrinkage inversion, as confirmed identically by both metrics in Table~\ref{tab:p135_scaling}.
+\end{remark}
+
+Formally, projecting onto $\mathbb{S}^{D-1}$ with $\varepsilon = 10^{-10}$:
+\begin{equation}
+    \hat{v}_{b,t} = \frac{v_{\text{basal},t}}{\sqrt{\|v_{\text{basal},t}\|_2^2 + \varepsilon}}, \qquad
+    \hat{v}_{a,t} = \frac{v_{\text{apical},t}}{\sqrt{\|v_{\text{apical},t}\|_2^2 + \varepsilon}}, \qquad
+    S_{\cos,t} = 1 - \langle \hat{v}_{b,t},\, \hat{v}_{a,t} \rangle \in [0, 2].
+    \label{eq:cossurp}
+\end{equation}
+
+\paragraph{Width-Scaled Coincidence Gate and Asymmetric Stop-Gradient Objective.}
+Under isotropic unit-sphere coordinates where $\hat{v}_{b,t,i}, \hat{v}_{a,t,i}$ have typical magnitude $\mathcal{O}(D^{-1/2})$, their elementwise product scales as $\mathcal{O}(D^{-1})$ in expectation (with clipping at $\pm 6.0$ bounding heavy-tailed outlier channels). Scaling by $D$ keeps the coincidence gate active across $D \in [384, 2560]$:
+\begin{equation}
+    z_{t,i} = \text{clip}\!\left(D \cdot \hat{v}_{b,t,i}\,\hat{v}_{a,t,i},\; -6.0,\; 6.0\right), \qquad
+    \Gamma_{t,i} = 1.0 + 0.30\,\sigma(z_{t,i}),
+    \label{eq:larkum}
+\end{equation}
+\begin{equation}
+    y_{\text{dend},t} = v_{\text{basal},t} \odot \Gamma_t + \text{clip}(\eta_{\text{err}}, -0.5, 0.5)\,(v_{\text{basal},t} - v_{\text{apical},t}),
+    \label{eq:dend_out}
+\end{equation}
+where $\eta_{\text{err}}$ is initialized to $0.20$ (Mode~A) or $0.05$ (Mode~B). Our auxiliary predictive loss combines unit-sphere angular distance and $L_2$-relative MSE for $t \ge 1$ with an asymmetric \textbf{stop-gradient} $\text{sg}(\cdot)$ on $v_{\text{basal},t}$ \cite{grill2020byol,chen2021simsiam} (enforced identically in both Triton and eager fallback paths):
+\begin{equation}
+    \mathcal{L}_{\text{pred}} = \frac{1}{B(T-1)} \sum_{b=1}^{B}\sum_{t=1}^{T-1} \left[ 1 - \big\langle \text{sg}(\hat{v}_{b,t}),\, \hat{v}_{a,t} \big\rangle + 0.25\,\frac{\|\text{sg}(v_{\text{basal},t}) - v_{\text{apical},t}\|_2^2}{\|\text{sg}(v_{\text{basal},t})\|_2^2 + 10^{-4}} \right].
+    \label{eq:pred_loss}
+\end{equation}
+
+\subsection{Three Zero-Copy Hardware-Fused Triton CUDA Kernels}
+\label{sec:triton}
+
+We fuse all three custom operators into zero-copy Triton kernels (\texttt{triton\_cfc\_kernels\_v2.py}) with analytical backward passes: (1) \textbf{\texttt{fused\_triton\_cfc\_scan}} (\texttt{BLOCK\_T=64, BLOCK\_D=32}), executing chunk-parallel forward \texttt{tl.associative\_scan} in FP32 registers and an exact reverse-chunk backward associative scan (\texttt{reverse=True}) with shifted multipliers $m_{\text{rev},t} = \alpha_{t+1}$; (2) \textbf{\texttt{fused\_triton\_nmda4\_packed}} (\texttt{BLOCK\_N=64, BLOCK\_D=32}), unrolling the $K\!=\!4$ branch sum directly from packed linear outputs; and (3) \textbf{\texttt{fused\_triton\_apical\_coincidence}}, computing unit-sphere norms, $S_{\cos,t}$, $\mathcal{L}_{\text{pred}}$, and tangent-space sphere backward projections in SRAM.
+
+Verified against FP32 PyTorch autograd ($B\!=\!2, T\!=\!128, D\!=\!256$; committed in \texttt{triton\_\allowbreak gradcheck\_\allowbreak and\_\allowbreak param\_audit.json}), maximum forward / elementwise-backward absolute errors are $7.15 \times 10^{-7} / 9.54 \times 10^{-7}$ (\texttt{cfc\_scan}), $8.34 \times 10^{-7} / 2.38 \times 10^{-6}$ (\texttt{nmda4\_packed}), and $9.54 \times 10^{-7}$ forward ($1.07 \times 10^{-4}$ on the scalar \texttt{err\_gate} gradient summed over $65{,}536$ elements due to FP32 parallel reduction order). Table~\ref{tab:triton_speed} shows that 3-kernel fusion reduces $15.7\text{M}$ training peak VRAM by $66.3\%$--$71.0\%$ across $T \in [256, 4096]$ ($5{,}488.6 \to 1{,}849.6\,\text{MiB}$ at $T\!=\!256$; $6{,}380.2 \to 1{,}848.3\,\text{MiB}$ at $T\!=\!4096$) and overtakes fused \texttt{Llama}-SDPA training throughput for all $T \ge 1024$.
+
+\begin{table}[t!]
+\centering
+\small
+\caption{\textbf{Experiment~1 Hardware-Fused Triton Throughput Scaling} on a $12\,\text{GiB}$ RTX 5070 Ti Laptop GPU (BF16 Fwd+Bwd, iso-token $8{,}192$ tok/step). Isolated \texttt{CfC} Fwd+Bwd latency ($d_{\text{in}}=448$) shrinks from $20.14 \to 0.77\,\text{ms}$ ($\mathbf{26.23\times}$) at $T=2048$ and $21.99 \to 1.15\,\text{ms}$ ($\mathbf{19.12\times}$) at $T=4096$.}
+\label{tab:triton_speed}
+\vspace{3pt}
+\resizebox{0.99\textwidth}{!}{%
+\begin{tabular}{lrrrrr}
+\toprule
+Full $15.7\text{M}$ Model ($8\text{L}, d=384$, BF16 Fwd+Bwd) & $T=256$ (tok/s) & $T=1024$ (tok/s) & $T=2048$ (tok/s) & $T=4096$ (tok/s) & Peak VRAM @ $4\text{K}$ \\
+\midrule
+\texttt{Llama}-Transformer (100\% Fused SDPA + SwiGLU) & $\mathbf{192{,}120}$ & $164{,}333$ & $141{,}632$ & $112{,}142$ & $1{,}749.7\,\text{MiB}$ \\
+Pure \texttt{Dendron} (Eager PyTorch Baseline) & $53{,}184$ & $46{,}705$ & $46{,}472$ & $44{,}257$ & $6{,}380.2\,\text{MiB}$ \\
+Pure \texttt{Dendron} (3-Kernel Fused Triton, 0\% Attn) & $173{,}339$ & $\mathbf{178{,}281}$ & $\mathbf{184{,}963}$ & $\mathbf{179{,}099}$ (\textbf{+59.7\%}) & $1{,}848.3\,\text{MiB}$ \\
+Hybrid \texttt{Dendron} (3-Kernel Fused Triton, 25\% Attn) & $183{,}471$ & $176{,}704$ & $167{,}457$ & $153{,}552$ (+36.9\%) & $1{,}832.9\,\text{MiB}$ \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\section{Tabula-Rasa Pretraining Across Four Scales (Experiments 1 \& 2)}
+\label{sec:from_scratch}
+
+\begin{figure}[t!]
+\centering
+\includegraphics[width=0.99\textwidth]{fig1_from_scratch_scaling.pdf}
+\caption{\textbf{Tabula-Rasa Kernel Crossover and Pretraining ($15.7\text{M} \to 389.3\text{M}$, Zero Pretrained Weights).} (a) Exp.~1 full-model Fwd+Bwd training throughput across $T=256\dots4096$. (b) Exp.~1 two-scale iso-token ($9.83\text{M}$) comparison ($15.7\text{M}$ and $38.3\text{M}$). (c) Exp.~2 strictly apples-to-apples 24-chunk held-out bilingual perplexity from $144.9\text{M}$ ($1.0\text{B}$ tokens) to $389.3\text{M}$ ($5.0\text{B}$ tokens). (d) Exp.~2 $400\text{M}$ cache footprint scaling vs.\ a parameter-matched dense \texttt{Llama} memory reference ($-74.94\%$ cache, constant $0.357\,\text{MiB}$ state).}
+\label{fig:from_scratch}
+\end{figure}
+
+\subsection{\texorpdfstring{Experiment 1: Two-Scale Iso-Token Comparison ($15.7\text{M}$ \& $38.3\text{M}$)}{Experiment 1: Two-Scale Iso-Token Comparison (15.7M and 38.3M)}}
+\label{sec:p135_results}
+
+We first run an iso-token ($9.83\text{M}$ tokens, $1{,}200$ steps $\times$ $8{,}192$ tok/step, $V\!=\!4{,}096$, \texttt{TinyStories}, $\text{lr}_{\max}=10^{-3}$) comparison at $15.7\text{M}$ ($8\text{L}, d\!=\!384$) and $38.3\text{M}$ ($12\text{L}, d\!=\!512$) between (1) a \texttt{Llama}-Transformer (\texttt{RoPE} + \texttt{SwiGLU}), (2) \textbf{Pure \texttt{Dendron}} ($0\%$ attention + Mode-A dendritic FFN), and (3) \textbf{Hybrid \texttt{Dendron}} ($25\%$ attention + $75\%$ liquid mixer + Mode-A dendritic FFN). As shown in Table~\ref{tab:p135_scaling} and Figure~\ref{fig:from_scratch}(b), at $38\text{M}$ scale Pure \texttt{Dendron} reaches $8.01$ Val PPL ($-8.63\%$ vs.\ \texttt{Llama} $8.76$) and Hybrid \texttt{Dendron} reaches $7.09$ ($-19.14\%$). We note two interpretive caveats (Section~\ref{sec:limitations}): (i) because both \texttt{Dendron} variants simultaneously replace the mixer and swap \texttt{SwiGLU} for Mode-A dendritic FFNs under a shared learning rate without a $2 \times 2$ factorial ablation or subquadratic baselines (\texttt{Mamba-2}/\texttt{GLA}), the $-19.14\%$ gain reflects the joint block design rather than either component in isolation; and (ii) in the anomaly columns, both $L_2$-normalized relative MSE and unit-sphere cosine surprise achieve $1.0000$ \texttt{AUROC}, confirming Remark~\ref{rem:norm_shrink}.
+
+\begin{table}[t!]
+\centering
+\small
+\caption{\textbf{Experiment~1 Two-Scale Iso-Token ($9.83\text{M}$ Tokens, $0$ Pretrained Weights) Comparison and Norm-Shrinkage Ablation.} Under mid-sequence scrambling, basal $L_2$ norms shrink ($2.148 \to 2.018$ Pure-$38\text{M}$; $2.665 \to 2.618$ Hybrid-$38\text{M}$), degrading raw Euclidean MSE, whereas both $L_2$-relative MSE and unit-sphere cosine achieve $1.0000$. $^\ddagger$\texttt{Llama} lacks dendritic compartments and is scored via output softmax entropy ($0.9860$ / $0.9888$ on scrambling; $1.0000$ on Shakespeare OOD).}
+\label{tab:p135_scaling}
+\vspace{3pt}
+\resizebox{0.99\textwidth}{!}{%
+\begin{tabular}{llrrrrrrr}
+\toprule
+Scale & Architecture ($0$ Pretrained Weights) & Params & Val Loss & Val PPL & vs.\ Llama & Raw-MSE & Rel-MSE & Cosine $S_{\cos}$ \\
+\midrule
+$15\text{M}$ & \texttt{Llama}-Transformer (100\% Attn + SwiGLU)$^\ddagger$ & $15{,}735{,}168$ & $2.1986$ & $9.01$ & $0.00\%$ & --- & --- & --- \\
+$15\text{M}$ & Pure \texttt{Dendron} (0\% Attn, Mode A) & $15{,}693{,}960$ & $2.1427$ & $8.52$ & $-5.44\%$ & $0.8298$ & $1.0000$ & $1.0000$ \\
+$15\text{M}$ & Hybrid \texttt{Dendron} (25\% Attn, Mode A) & $15{,}517{,}000$ & $2.0134$ & $\mathbf{7.49}$ & $\mathbf{-16.90\%}$ & $0.9364$ & $1.0000$ & $1.0000$ \\
+\midrule
+$38\text{M}$ & \texttt{Llama}-Transformer (100\% Attn + SwiGLU)$^\ddagger$ & $38{,}285{,}824$ & $2.1705$ & $8.76$ & $0.00\%$ & --- & --- & --- \\
+$38\text{M}$ & Pure \texttt{Dendron} (0\% Attn, Mode A) & $37{,}758{,}220$ & $2.0803$ & $8.01$ & $-8.63\%$ & $0.7023$ & $1.0000$ & $1.0000$ \\
+$38\text{M}$ & Hybrid \texttt{Dendron} (25\% Attn, Mode A) & $37{,}207{,}468$ & $1.9581$ & $\mathbf{7.09}$ & $\mathbf{-19.14\%}$ & $0.8749$ & $1.0000$ & $1.0000$ \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\subsection{\texorpdfstring{Experiment 2: Bilingual Pretraining ($144.9\text{M} \to 389.3\text{M}$, $5.0\text{B}$ Tokens)}{Experiment 2: Bilingual Pretraining (144.9M to 389.3M, 5.0B Tokens)}}
+\label{sec:p14_results}
+
+To test multi-billion-token stability from scratch, we train a $32{,}768$-vocab Byte-Level Bilingual BPE tokenizer on $36{,}000$ balanced documents ($50\%$ \texttt{Fineweb-Edu-Chinese-V2.1}/\texttt{FineWeb-2 cmn\_Hani}, $50\%$ \texttt{FineWeb-Edu sample-10BT}/\texttt{SmolLM-Corpus}) and pretrain two Mode-A Hybrid \texttt{Dendron} models on \texttt{A100-SXM4-80GB} ($\sim 28.5$ GPU-hours total) with WSD schedule ($\text{lr}_{\max}=6\times 10^{-4}$), decoupled \texttt{AdamW}, $\lambda_{\text{pred}} = 0.025$, and Z-loss $10^{-4}$: \textbf{\texttt{Dendron-150M}} ($144.85\text{M}$ params, $16\text{L}, D\!=\!768, d_{\text{in}}\!=\!1024$, $1.00\text{B}$ tokens + $1{,}200$ SFT steps) and \textbf{\texttt{Dendron-400M}} ($389.34\text{M}$ params, $24\text{L} = 18\text{ Liquid} + 6\text{ Attn}, D\!=\!1024, d_{\text{in}}\!=\!1536, d_{\text{apical}}\!=\!384$, $5.00\text{B}$ tokens over $25{,}431$ steps + $1{,}600$ assistant-masked Chat SFT steps, plus a separate $160$-step persona SFT fork).
+
+\begin{table}[t!]
+\centering
+\small
+\caption{\textbf{Experiment~2 Pure Tabula-Rasa Bilingual Pretraining ($0$ External Weights).} Perplexity is measured identically on 24 held-out $1{,}024$-token chunks per language. Zero-shot multiple-choice benchmarks use deterministic validation prefixes (\texttt{select(range(n))}) and report \textbf{both} unnormalized sum-logprob (\texttt{raw}) and character-length-normalized (\texttt{norm}) accuracy ($\pm 1$ binomial SE). $^\S$Untrained architectural memory reference ($24\text{L}$ dense \texttt{Llama}, $389\text{M}$ params) evaluated for exact cache byte comparison after $T=4096$ prefill $+ 48$ decode steps ($4{,}144$ cached tokens; $6$ bytes/element from BF16 K + FP32 V yields $24 \times 4144 \times 1024 \times 6 / 2^{20} = 582.750\,\text{MiB}$ vs.\ $6$ attention layers $= 145.688\,\text{MiB} + 0.357\,\text{MiB}$ constant state $= 146.045\,\text{MiB}$).}
+\label{tab:p14_400m}
+\vspace{3pt}
+\resizebox{0.99\textwidth}{!}{%
+\begin{tabular}{lrrrrrrrr}
+\toprule
+Checkpoint & Params & Tokens & ZH PPL & EN PPL & \texttt{ARC-E} (\texttt{raw}/\texttt{norm}, $120$) & \texttt{HellaSwag} (\texttt{raw}/\texttt{norm}, $120$) & \texttt{Winogrande} (\texttt{raw}/\texttt{norm}, $120$) & Cache @ $4\text{K}$ \\
+\midrule
+Chance Ref. & --- & $0$ & --- & --- & $25.0\%$ / $25.0\%$ & $25.0\%$ / $25.0\%$ & $50.0\%$ / $50.0\%$ & --- \\
+\texttt{150M} Base & $144.85\text{M}$ & $1.00\text{B}$ & $19.88$ & $23.46$ & --- & --- & --- & --- \\
+\texttt{400M} Base & $389.34\text{M}$ & $5.00\text{B}$ & $\mathbf{13.20}$ & $\mathbf{14.54}$ & $47.5\%$ / $30.0\%$ ($\pm 4.6\%$) & $34.2\%$ / $\mathbf{42.5\%}$ ($\pm 4.5\%$) & $56.7\%$ / $52.5\%$ ($\pm 4.5\%$) & $\mathbf{146.05\,\text{MiB}}$ \\
+\texttt{400M} SFT & $389.34\text{M}$ & $5.00\text{B}$+SFT & $20.90$ & $18.28$ & $50.0\%$ / $30.0\%$ ($\pm 4.6\%$) & $35.8\%$ / $\mathbf{42.5\%}$ ($\pm 4.5\%$) & $51.7\%$ / $51.7\%$ ($\pm 4.6\%$) & $\mathbf{146.05\,\text{MiB}}$ \\
+\texttt{Llama-400M}$^\S$ & $389\text{M}$ & $0$ (mem ref) & --- & --- & --- & --- & --- & $582.75\,\text{MiB}$ \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+Table~\ref{tab:p14_400m} reports both \texttt{raw} and \texttt{norm} zero-shot accuracies transparently: because unnormalized sum-logprob favors shorter answer strings (inflating \texttt{ARC-Easy} \texttt{raw} to $47.5\%$--$50.0\%$ vs.\ $30.0\%$ \texttt{norm}), length-normalized \texttt{HellaSwag} ($42.5\% \pm 4.5\%$ vs.\ $25.0\%$ chance) provides the cleaner length-unbiased signal at $5.0\text{B}$ tokens, while \texttt{Winogrande} ($56.7\%$ \texttt{raw} / $52.5\%$ \texttt{norm}, $z \approx 1.47$) and 5-subject \texttt{C-Eval} ZH ($n\!=\!100$: $26.0\% / 28.0\%$ Base; $31.0\% / 28.0\%$ SFT) remain near-chance as expected for $2.5\text{B}$ tokens per language. Crucially, inference cache at $T\!=\!4096$ drops by an exact $4\!:\!1$ attention ratio ($\mathbf{-74.94\%}$, $582.750 \to 146.045\,\text{MiB}$) with a strictly constant $\mathbf{0.357\,\text{MiB}}$ recurrent+dendritic state across $T \in [512, 4096]$. (Note: in the initial cloud script, \texttt{Dendron-400M} remained co-resident on GPU while profiling the untrained \texttt{Llama-400M} memory reference, inflating \texttt{Llama}'s logged peak VRAM by $\sim 743\,\text{MiB}$; we therefore report exact measured cache tensors in Table~\ref{tab:p14_400m} and fix standalone VRAM isolation in \texttt{eval\_400m\_full.py}.)
+
+\section{Surgical Layer Transplantation at 3B and 4B Scales (Experiments 3 \& 4)}
+\label{sec:transplant}
+
+\subsection{Two-Stage Surgical Distillation Protocol}
+\label{sec:mohawk_protocol}
+
+Let $\mathcal{I}_{\text{swap}}$ denote the indices of replaced sequence-mixer layers ($|\mathcal{I}_{\text{swap}}| = 27$ of $36$ in \texttt{Dendron-3B}; $|\mathcal{I}_{\text{swap}}| = 24$ of $32$ in \texttt{Dendron-3.5-4B}).
+In \textbf{Stage~1} (parallel layer-wise alignment), a no-grad teacher pass captures pre-mixer inputs and mixer outputs for all $l \in \mathcal{I}_{\text{swap}}$, and all $|\mathcal{I}_{\text{swap}}|$ Mode-B \texttt{Dendron} mixers are trained in parallel ($\text{lr}_{\max} = 1.5 \times 10^{-3}$) via:
+\begin{equation}
+    \mathcal{L}_{\text{Stage1}} = \frac{1}{|\mathcal{I}_{\text{swap}}|} \sum_{l \in \mathcal{I}_{\text{swap}}} \Big[ \|y_l^{(S)} - y_{l,\text{out}}^{(T)}\|_2^2 / D + 0.5\,\big(1 - \cos(y_l^{(S)}, y_{l,\text{out}}^{(T)})\big) + 0.02\,\mathcal{L}_{\text{pred},l} \Big].
+    \label{eq:stage1}
+\end{equation}
+In \textbf{Stage~2} (end-to-end distillation), we freeze all pretrained MLP projection matrices, kept full-attention projection matrices, embeddings, LM head, and vision encoder, while optimizing the $|\mathcal{I}_{\text{swap}}|$ transplanted mixers \emph{together with all layer \texttt{RMSNorm} gain vectors} (allowing kept blocks to adapt smoothly to residual-stream scale shifts):
+\begin{equation}
+    \mathcal{L}_{\text{Stage2}} = 0.65\,\tau_{\text{KL}}^2\,\text{KL}\!\left(\text{softmax}(z^{(T)}/\tau_{\text{KL}})\,\big\|\,\text{softmax}(z^{(S)}/\tau_{\text{KL}})\right) + 0.35\,\mathcal{L}_{\text{CE}}(z^{(S)}, y) + 0.02\,\bar{\mathcal{L}}_{\text{pred}},
+    \label{eq:stage2}
+\end{equation}
+with $\tau_{\text{KL}} = 2.0$, computed exactly in $\Delta T \in \{128, 256\}$ token chunks to avoid multi-GiB FP32 logit spikes over $152\text{K}$--$248\text{K}$ vocabularies.
+
+\begin{figure}[t!]
+\centering
+\includegraphics[width=0.99\textwidth]{fig2_surgical_transplantation.pdf}
+\caption{\textbf{Surgical Layer Transplantation (Exp.~3 \texttt{Dendron-3B} \& Exp.~4 \texttt{Dendron-3.5-4B} vs.\ \texttt{Qwen3.5-4B}).} (a) Exp.~4 zero-shot accuracy ($\pm 1$ binomial SE, \texttt{A100-80GB} BF16) on deterministic validation prefixes. (b) Exp.~3 \texttt{Dendron-3B} ($75\%$ attention transplant) cache scaling up to $T=8192$ ($-74.79\%$). (c) Exp.~4 $B=1$ cache decomposition ($49.500\,\text{MiB}$ 2D matrix state vs.\ $0.527\,\text{MiB}$ 1D vector state, $\mathbf{93.9\times}$ smaller; $-1.53\,\text{GiB}$ state savings at $B=32$). (d) Exp.~4 \texttt{T4-16GB} FP16 $B=1$ peak VRAM (decomposed into $-818.4\,\text{MiB}$ leaner mixer weights and $-49.0\,\text{MiB}$ state) and zero-C++-wheel fallback prefill latency.}
+\label{fig:transplant}
+\end{figure}
+
+\subsection{\texorpdfstring{Experiment 3: Linearizing a Pure Transformer (\texttt{Qwen2.5-3B} $\to$ \texttt{Dendron-3B})}{Experiment 3: Linearizing a Pure Transformer (Qwen2.5-3B to Dendron-3B)}}
+\label{sec:p15_results}
+
+In Experiment~3, we retain $9 / 36 = 25.0\%$ evenly spaced GQA layers $(0, 4, 8, 13, 17, 22, 26, 31, 35)$ of \texttt{Qwen/Qwen2.5-3B-Instruct} ($3.09\text{B}$ total params; $9.44\text{M}$ params/GQA layer) and replace $27$ GQA layers with Mode-B \texttt{Dendron} mixers ($d_{\text{in}}\!=\!1536, d_{\text{apical}}\!=\!256$; $16.79\text{M}$ params/mixer, yielding $3.28\text{B}$ total student parameters and $453{,}424{,}667$ trainable parameters). Training for $800$ Stage-1 steps ($6.55\text{M}$ tokens, $8.7\,\text{min}$; cosine similarity $-0.0009 \to 0.8680$) and $800$ Stage-2 steps ($13.11\text{M}$ tokens, $49.8\,\text{min}$) on one \texttt{A100-SXM4-80GB} ($1.06$ GPU-hours total, $19.66\text{M}$ web-edu + chat tokens) yields \textbf{\texttt{Dendron-3B}} (Table~\ref{tab:p15_p16_zeroshot} and Figure~\ref{fig:transplant}b): on $n\!=\!100$ validation prefixes, \texttt{ARC-Easy} reaches $65.0\% \pm 4.8\%$ vs.\ $67.0\% \pm 4.7\%$ and \texttt{HellaSwag} reaches $61.0\% \pm 4.9\%$ vs.\ $68.0\% \pm 4.7\%$, while $T\!=\!8192$ total cache drops by $\mathbf{74.79\%}$ ($288.00 \to \mathbf{72.606\,\text{MiB}}$, constant $0.606\,\text{MiB}$ state). On qualitative generation ($8$ prompts), \texttt{Dendron-3B} answered $7/8$ coherently (including Python code, formal rose-flower syllogism deduction, and rejecting both hallucination traps) but entered an arithmetic repetition loop (\texttt{15 - 3 = 15 - 3...}) on a Chinese word problem under a $0\%$-math distillation stream.
+
+\begin{table}[t!]
+\centering
+\small
+\caption{\textbf{Experiments~3 \& 4 Zero-Shot Accuracy on Deterministic Validation Prefixes} (character-length-normalized continuation log-likelihood on \texttt{A100-SXM4-80GB} in BF16; correct/total $\pm 1$ binomial SE, plus point retention ratio $s/t$). Note: continuation scoring over answer text differs from official prompt templates and is intended strictly for controlled teacher-vs-student retention comparison.}
+\label{tab:p15_p16_zeroshot}
+\vspace{3pt}
+\resizebox{0.99\textwidth}{!}{%
+\begin{tabular}{lrrrrr}
+\toprule
+Model (Total Params) & Distill.\ Tokens & \texttt{ARC-Easy} & \texttt{HellaSwag} & \texttt{Winogrande} & \texttt{C-Eval} ZH STEM \\
+\midrule
+\texttt{Qwen2.5-3B-Instruct} ($3.09\text{B}$) & --- & $67.0\% \pm 4.7\%$ ($67/100$) & $68.0\% \pm 4.7\%$ ($68/100$) & --- & $50.9\% \pm 6.6\%$ ($29/57$) \\
+\texttt{Dendron-3B} ($3.28\text{B}$, 27/36 GQA) & $19.66\text{M}$ ($1.06\,\text{h}$) & $65.0\% \pm 4.8\%$ ($97.0\%$) & $61.0\% \pm 4.9\%$ ($89.7\%$) & --- & $40.4\% \pm 6.5\%$ ($79.3\%$) \\
+\midrule
+\texttt{Qwen3.5-4B} ($4.54\text{B}$, 24L GDN) & --- & $67.0\% \pm 4.7\%$ ($67/100$) & $67.0\% \pm 4.7\%$ ($67/100$) & $\mathbf{72.0\%} \pm 4.5\%$ ($72/100$) & $48.1\% \pm 5.6\%$ ($38/79$) \\
+\texttt{Dendron-3.5-4B} ($4.11\text{B}$, 24L Liquid) & $40.96\text{M}$ ($2.82\,\text{h}$) & $61.0\% \pm 4.9\%$ ($91.0\%$) & $61.0\% \pm 4.9\%$ ($91.0\%$) & $57.0\% \pm 5.0\%$ ($79.2\%$) & $49.4\% \pm 5.6\%$ ($102.6\%$) \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\subsection{\texorpdfstring{Experiment 4: Replacing All 24 \texttt{Gated DeltaNet} Layers in \texttt{Qwen3.5-4B}}{Experiment 4: Replacing All 24 Gated DeltaNet Layers in Qwen3.5-4B}}
+\label{sec:p16_results}
+
+\texttt{Qwen/Qwen3.5-4B} ($4{,}539{,}265{,}536$ total multimodal parameters $= 4{,}205{,}751{,}296$ text backbone $+ 333{,}514{,}240$ vision tower; $D\!=\!2560, V\!=\!248{,}320$) natively alternates $24$ \texttt{Qwen3\_5\allowbreak Gated\allowbreak DeltaNet} layers ($42{,}139{,}840$ params/layer $= 1{,}011.36\text{M}$ total) with $8$ gated full-attention layers $[3,7,11,15,19,23,27,31]$. We replace \textbf{all 24 \texttt{Gated DeltaNet} layers} with Mode-B \texttt{Dendron} mixers ($d_{\text{in}}\!=\!1792, d_{\text{apical}}\!=\!256$; $24{,}260{,}865$ params/mixer $= 582.26\text{M}$ total, plus $166{,}400$ adapted \texttt{RMSNorm} gains $= 582{,}427{,}160$ trainable parameters), reducing total model size by $\mathbf{-429.10\text{M}}$ parameters ($4.54\text{B} \to 4.11\text{B}$; $\mathbf{-42.44\%}$ fewer linear-mixer parameters, or $\mathbf{-818.43\,\text{MiB}}$ in FP16 weights).
+
+Training ran on \texttt{A100-SXM4-80GB} (BF16, $2.82$ GPU-hours) for $1{,}000$ Stage-1 steps ($8.19\text{M}$ tokens, $923.6\,\text{s}$; $\text{MSE}=0.0029, \text{CosSim}=0.7930$) and $2{,}000$ Stage-2 steps ($32.77\text{M}$ tokens, $9{,}218.5\,\text{s}$; $\text{KL}=0.5292, \text{CE}=2.7714$) over $32\%$ EN Edu, $32\%$ ZH Edu, $20\%$ \texttt{UltraChat-200k}, and $16\%$ math/code (\texttt{GSM8K} train + $4{,}000$ Python instructions + $4 \times 25$ synthetic ZH arithmetic anchors). Note on two-run evaluation hardware: deterministic zero-shot accuracies (Table~\ref{tab:p15_p16_zeroshot}) were evaluated on \texttt{A100-SXM4-80GB} in BF16, whereas memory, latency, dendritic \texttt{AUROC}, and qualitative generation (Tables~\ref{tab:p16_memory}--\ref{tab:auroc_all}, Appendix~\ref{app:chat}) were harvested in a second pass on \texttt{NVIDIA T4-16GB} in FP16 via in-place module replacement (\texttt{run\_t4\_fast\_stage3.py}). Tables~\ref{tab:p15_p16_zeroshot}--\ref{tab:p16_memory} and Figure~\ref{fig:transplant} establish four findings:
+
+\paragraph{1. Exact $93.9\times$ Recurrent State Compression and Transparent VRAM Decomposition.}
+Both models share identical 8-layer full-attention KV caches ($32.000\,\text{MiB}$ at $T\!=\!1024$; $128.000\,\text{MiB}$ at $T\!=\!4096$ in FP16), while differing sharply in 24-layer recurrent state (Appendix~\ref{app:accounting}): \texttt{Qwen3.5-4B} allocates $2.0625\,\text{MiB}$/layer ($\mathbf{49.500\,\text{MiB}}$ across 24 layers, $557{,}056$ scalars/layer), whereas \texttt{Dendron-3.5-4B} allocates $23{,}040\,\text{B}$/layer ($\mathbf{0.527\,\text{MiB}}$ across 24 layers, $9{,}728$ scalars/layer)---a $\mathbf{93.9\times}$ byte reduction ($\mathbf{57.3\times}$ fewer state scalars). Crucially, we decompose the observed $B\!=\!1$ FP16 peak VRAM reduction ($-1{,}020.5\,\text{MiB}$ at $T\!=\!1024$; $-899.7\,\text{MiB}$ at $T\!=\!4096$) into three distinct components: (i) $\mathbf{-818.43\,\text{MiB}}$ from $-429.10\text{M}$ fewer mixer parameters, (ii) $\mathbf{-48.97\,\text{MiB}}$ from $93.9\times$ recurrent state compression at $B\!=\!1$, and (iii) $-32.3$ to $-153.1\,\text{MiB}$ in transient prefill buffers. Thus, at $B\!=\!1$, parameter reduction accounts for $\sim 80\%$--$91\%$ of the peak VRAM savings; the $93.9\times$ state compression becomes the dominant multi-GiB factor under concurrent batched serving ($B\!=\!32$: $1{,}584\,\text{MiB} \to 16.9\,\text{MiB}$, saving $\mathbf{1.53\,\text{GiB}}$ in recurrent state alone).
+
+\begin{table}[t!]
+\centering
+\small
+\caption{\textbf{Experiment~4 Memory Footprint and Single-Pass Latency on \texttt{NVIDIA T4-16GB} (FP16, $B=1$).} Both models include the frozen $0.33\text{B}$ vision tower on GPU. Peak VRAM delta reflects $-818.4\,\text{MiB}$ leaner mixer weights ($4.54\text{B} \to 4.11\text{B}$) plus $-49.0\,\text{MiB}$ state compression and activation differences. $^\dagger$On Turing \texttt{T4} (\texttt{sm\_75}) without C++ \texttt{causal-conv1d} wheels, \texttt{Qwen3.5-4B} executes Hugging Face's fallback \texttt{Gated DeltaNet} path, incurring one-time compilation/fallback overhead at $T=1024$ (affecting both prefill and initial decode before \texttt{Dendron} is swapped in); $T=2048$ and $T=4096$ compare steady-state execution where \texttt{Dendron} also performs $42.4\%$ fewer linear-mixer MACs.}
+\label{tab:p16_memory}
+\vspace{3pt}
+\resizebox{0.99\textwidth}{!}{%
+\begin{tabular}{llrrrrrr}
+\toprule
+Seq.\ Len & Model ($32\text{L} = 24\text{L Linear} + 8\text{L Full-Attn}$) & 8L KV Cache & 24L Recurrent State & Total Cache & Peak GPU VRAM & Prefill Latency & Decode ($B\!=\!1$) \\
+\midrule
+\multirow{2}{*}{$T=1024$} & \texttt{Qwen3.5-4B} ($4.54\text{B}$, \texttt{Gated DeltaNet}) & $32.000\,\text{MiB}$ & $49.500\,\text{MiB}$ & $81.500\,\text{MiB}$ & $9{,}132.0\,\text{MiB}$ & $112{,}141.2\,\text{ms}^\dagger$ & $12.7\,\text{tok/s}^\dagger$ \\
+ & \texttt{Dendron-3.5-4B} ($4.11\text{B}$, \texttt{Dendron}) & $32.000\,\text{MiB}$ & $\mathbf{0.527\,\text{MiB}}$ ($\mathbf{93.9\times}$) & $\mathbf{32.527\,\text{MiB}}$ ($\mathbf{-60.1\%}$) & $8{,}111.5\,\text{MiB}$ ($-1.00\,\text{GiB}$) & $505.1\,\text{ms}$ & $15.3\,\text{tok/s}$ \\
+\midrule
+\multirow{2}{*}{$T=2048$} & \texttt{Qwen3.5-4B} ($4.54\text{B}$, \texttt{Gated DeltaNet}) & $64.000\,\text{MiB}$ & $49.500\,\text{MiB}$ & $113.500\,\text{MiB}$ & $9{,}192.4\,\text{MiB}$ & $1{,}440.2\,\text{ms}$ & $17.0\,\text{tok/s}$ \\
+ & \texttt{Dendron-3.5-4B} ($4.11\text{B}$, \texttt{Dendron}) & $64.000\,\text{MiB}$ & $\mathbf{0.527\,\text{MiB}}$ ($\mathbf{93.9\times}$) & $\mathbf{64.527\,\text{MiB}}$ ($\mathbf{-43.1\%}$) & $8{,}297.4\,\text{MiB}$ ($-0.87\,\text{GiB}$) & $1{,}013.8\,\text{ms}$ ($1.42\times$) & $15.6\,\text{tok/s}$ \\
+\midrule
+\multirow{2}{*}{$T=4096$} & \texttt{Qwen3.5-4B} ($4.54\text{B}$, \texttt{Gated DeltaNet}) & $128.000\,\text{MiB}$ & $49.500\,\text{MiB}$ & $177.500\,\text{MiB}$ & $9{,}504.3\,\text{MiB}$ & $3{,}039.9\,\text{ms}$ & $17.5\,\text{tok/s}$ \\
+ & \texttt{Dendron-3.5-4B} ($4.11\text{B}$, \texttt{Dendron}) & $128.000\,\text{MiB}$ & $\mathbf{0.527\,\text{MiB}}$ ($\mathbf{93.9\times}$) & $\mathbf{128.527\,\text{MiB}}$ ($\mathbf{-27.6\%}$) & $8{,}604.6\,\text{MiB}$ ($-0.88\,\text{GiB}$) & $2{,}180.6\,\text{ms}$ ($1.39\times$) & $15.8\,\text{tok/s}$ \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\paragraph{2. Portable Triton Prefill on Turing Hardware (Confounded by Fallback Path and Leaner MACs).}
+On \texttt{T4-16GB}, \texttt{Dendron-3.5-4B} runs $1.39\times$--$1.42\times$ faster steady-state prefill at $T\!=\!2048$--$4096$ without external C++ wheels. Because this reflects both our pure-Triton scan portability (avoiding \texttt{Gated DeltaNet}'s PyTorch fallback on \texttt{T4}) and $42.4\%$ fewer mixer MACs (measured in a single post-warmup pass), we do not claim kernel-level superiority over pre-compiled \texttt{fla}/\texttt{causal-conv1d} kernels on Ampere/Hopper (Section~\ref{sec:limitations}).
+
+\paragraph{3. Commonsense/STEM Retention vs.\ Coreference Degradation Hypothesis.}
+Despite $42.4\%$ fewer mixer parameters and $93.9\times$ smaller recurrent state trained on only $40.96\text{M}$ tokens, \texttt{Dendron-3.5-4B} matches \texttt{Qwen3.5-4B} within binomial noise on \texttt{C-Eval} ZH ($39/79 = 49.4\%$ vs.\ $38/79 = 48.1\%$) and reaches $61.0\%$ vs.\ $67.0\%$ on \texttt{ARC-Easy} and \texttt{HellaSwag} (within $\sim 0.9$ combined SE). Conversely, \texttt{Winogrande} drops significantly by $-15.0$ points ($72.0\% \to 57.0\%$, two-proportion $z = -2.24, p = 0.025$), and qualitative Prompt~6 (rose-flower syllogism, single sample at $T_{\text{temp}}\!=\!0.65$) fails. While consistent with the hypothesis that compressing $2\text{D}$ outer-product states into $1\text{D}$ vector states weakens multi-entity relational binding, this gap remains confounded by the $-429.1\text{M}$ parameter reduction, random mixer initialization, and $40.96\text{M}$-token distillation budget, requiring a re-initialized \texttt{GDN}$\to$\texttt{GDN} iso-token control to isolate state geometry strictly. Finally, while Prompt~2 confirms that adding math/code data eliminated Experiment~3's arithmetic token-looping pathology, we disclose that one of the four synthetic ZH arithmetic anchors in \texttt{make\_rich\_stream} ($\times 25$ repeats) shared Prompt~2's two-step subtraction-plus-halving template, so Prompt~2 must not be interpreted as out-of-distribution math generalization.
+
+\FloatBarrier
+\section{Physical Wall-Clock Grounding and 35B-A3B MoE Transplantation (Experiments 5 \& 6)}
+\label{sec:wallclock_and_35b}
+
+\begin{figure}[t!]
+\centering
+\includegraphics[width=0.99\textwidth]{fig4_wallclock_and_qwen4_35b.pdf}
+\caption{\textbf{Physical Wall-Clock Continuous-Time ODE Grounding (Exp.~5 \& 6) and \texttt{Qwen4-35B-A3B} 30-Layer MoE Surgical Transplantation (Exp.~6).} (a) Zero-timestamp unseen 5-way physical elapsed-duration accuracy ($N=50$ held-out trials across $2.5\,\text{s}$--$4\,\text{days}$; $62.0\%$ in $24\text{L}$ \texttt{Dendron-3.5-4B-WallClock} and $56.0\%$ in $30\text{L}$ \texttt{Dendron-4-35B-A3B-WallClock} vs.\ $20.0\%$ static ceiling, $\max|\Delta\text{logit}|=0.00$ at $\Delta t=0$). (b) Exp.~6 zero-shot accuracy ($\pm 1$ binomial SE) across the $1{,}278$-item validation suite ($0.91\text{M}$ tokens) and boosted $1.11\text{M}$-token checkpoint ($n=100/79$). (c) Exp.~6 30-layer recurrent state compression ($62.156 \to 0.703\,\text{MiB}$, $\mathbf{88.4\times}$ smaller total state / $\mathbf{88.0\times}$ exact mixer state; $-1.92\,\text{GiB}$ state saved at $B=32$). (d) Partial recovery of standalone dendritic $\bar{S}_{\cos}$ (\texttt{AUROC} $0.4675 \to \mathbf{0.6750}$ pooled / $\mathbf{0.7250}$ macro; $1.0000$ on EN/ZH mid-sequence derailment) when $4$-stream Hyper-Connections adapt alongside transplanted mixers.}
+\label{fig:wallclock_qwen4}
+\end{figure}
+
+\subsection{\texorpdfstring{Experiment 5: Zero-Timestamp Physical Wall-Clock ODE Grounding (\texttt{Dendron-3.5-4B-WallClock})}{Experiment 5: Zero-Timestamp Physical Wall-Clock ODE Grounding (Dendron-3.5-4B-WallClock)}}
+\label{sec:exp5_wallclock}
+
+In standard Transformers and discrete-step RNNs, the hidden state freezes identically whether $2.5\,\text{seconds}$ or $9\,\text{hours}$ of physical wall-clock silence elapse between user turns unless explicit timestamp strings are injected into the prompt. Because \texttt{Dendron}'s recurrent state $h \in \mathbb{R}^{d_{\text{in}}}$ already parameterizes channel-wise leaky ODE integrators, we equip all $24$ liquid layers of \texttt{Dendron-3.5-4B} with an exact silent-interval physical ODE evolution operator \texttt{advance\_wall\_clock}$(\Delta t_{\text{sec}})$ spanning log-spaced physical time constants $\tau_{\text{wall},j}^{\text{base}} = 10^{\frac{j}{d_{\text{in}}-1}\log_{10}(604{,}800)} \in [1\,\text{s},\, 7\,\text{days}]$ ($j \in \{0,\dots,d_{\text{in}}-1\}$):
+\begin{align}
+    \lambda_{\text{wall},j} &= \frac{\text{softplus}(r_{\text{wall},j})}{\tau_{\text{wall},j}^{\text{base}}}, \qquad
+    \alpha_{\text{wall},j}(\Delta t) = \exp\!\big(-\text{clip}(\Delta t \cdot \lambda_{\text{wall},j},\; 0,\; 25.0)\big), \label{eq:wall_alpha} \\
+    h &\leftarrow \alpha_{\text{wall}}(\Delta t) \odot h + \big(1 - \alpha_{\text{wall}}(\Delta t)\big) \odot W_{\text{rest,up}}\,\text{SiLU}(W_{\text{rest,down}}\,h), \label{eq:wall_h} \\
+    w_{\text{trace}} &= \mathbf{1}\!\left[\overline{1 - \alpha_{\text{wall}}(\Delta t)} > 0\right] \cdot \text{MLP}_{\text{trace}}\!\Big(\big[1 - \alpha_{\text{wall}}(\Delta t),\; (1 - \alpha_{\text{wall}}(\Delta t)) \odot \hat{h}\big]\Big) \in \mathbb{R}^D, \label{eq:wall_trace}
+\end{align}
+with rank-$64$ bottleneck projections ($626{,}241$ parameters/layer $= 15.03\text{M}$ total across $24$ layers, $+0.37\%$ overhead) and per-token post-silence trace decay $\gamma_{\text{tok}}^t w_{\text{trace}}$ ($\gamma_{\text{tok}} = \sigma(\rho_{\text{tok}}) \approx 0.85$). By construction, at $\Delta t = 0\,\text{s}$, $\alpha_{\text{wall}}(0) = \mathbf{1}$ and $1 - \alpha_{\text{wall}}(0) = \mathbf{0}$, guaranteeing \emph{bit-exact} invariance ($\max|\Delta\text{logit}| = 0.00 \times 10^0$ verified empirically) and zero degradation on all standard text benchmarks.
+
+Freezing all base and transplanted mixer weights and optimizing only the $15.03\text{M}$ wall-clock parameters for $360$ steps ($\sim 13.2\,\text{min}$ on \texttt{A100-40GB}, Turn-2 cross-entropy $4.2960 \to 0.0005$) over $30$ bilingual physical and desktop-agent scenarios with \textbf{zero timestamp strings} in the text prompt yields \textbf{\texttt{Dendron-3.5-4B-WallClock}} (Figure~\ref{fig:wallclock_qwen4}a; committed in \texttt{wallclock\_eval\_report.json}). Across $50$ held-out unseen trials ($10$ unseen physical scenarios $\times 5$ elapsed regimes: $2.5\,\text{s}$, $8\,\text{min}$, $2\,\text{hr}$, $9\,\text{hr}$, $4\,\text{days}$), static \texttt{Qwen3.5-4B} is mathematically forced to guess uniformly across all $5$ regimes ($20.0\%$), whereas \texttt{Dendron-3.5-4B-WallClock} reaches $\mathbf{62.0\%}$ ($31/50$; binomial $p < 10^{-8}$ vs.\ $20\%$ chance; $80\%$ at $2.5\,\text{s}$, $50\%$ at $8\,\text{min}$, $70\%$ at $2\,\text{hr}$, $70\%$ at $9\,\text{hr}$, $40\%$ at $4\,\text{days}$; $18.02\,\text{ms}$ total update latency across $24$ layers). Under free generation on an unseen ice-cube scenario with the \emph{exact same} Turn-2 Chinese prompt (\emph{``What is the state of the ice cube on the desk now?''}), calling \texttt{advance\_wall\_clock} alone shifts the reply coherently from \emph{``just taken out a few seconds ago, still solid ice''} ($\Delta t = 2.5\,\text{s}$) to \emph{``melted into water with a little crushed ice left''} ($8\,\text{min}$) to \emph{``left at room temperature overnight, completely melted into water''} ($9\,\text{hr}$). Both \texttt{Dendron-400M} ($806.7\,\text{MiB}$) and \texttt{Dendron-3.5-4B-WallClock} ($8.87\,\text{GiB}$) were also packaged and verified as standalone Hugging Face \texttt{.safetensors} repositories loadable via \texttt{AutoModelForCausalLM.\allowbreak from\_pretrained(..., trust\_\allowbreak remote\_code=True)}.
+
+\subsection{\texorpdfstring{Experiment 6: Scaling Surgical Transplantation to \texttt{Qwen4-35B-A3B} on One \texttt{A100-40GB}}{Experiment 6: Scaling Surgical Transplantation to Qwen4-35B-A3B on One A100-40GB}}
+\label{sec:exp6_qwen4}
+
+To test whether diagonal $1\text{D}$ liquid transplantation scales to frontier sparse Mixture-of-Experts hybrids under tight single-GPU memory constraints, we target \textbf{\texttt{Qwen/Qwen4-35B-A3B}} \cite{qwen4_2026} (Apache-2.0, $D\!=\!2048, V\!=\!248{,}320$, $40$ layers $= 30$ \texttt{Qwen4MoeText\allowbreak Gated\allowbreak DeltaNet} layers $+ 10$ QSA-Indexer full-attention layers $[3,7,11,15,19,23,27,31,35,39]$, $4$-stream Low-Rank Hyper-Connections with $r_{\text{HC}}\!=\!256$, $256$ routed SwiGLU experts with top-$8$ routing $+ 1$ shared expert per layer, and a $160{,}003{,}584 \times 128$ static Layer-2 N-gram Per-Layer Embedding \texttt{PLE}; $105.84\,\text{GiB}$ raw BF16 across $33$ shards).
+
+\paragraph{Transparent Single-\texttt{A100-40GB} Streaming Quantization \& Exact Parameter Accounting.}
+Because raw BF16 weights ($105.84\,\text{GiB}$) exceed both \texttt{A100-SXM4-40GB} VRAM ($39.5\,\text{GiB}$) and host RAM ($83.5\,\text{GiB}$), we instantiate \texttt{Qwen4MoeForCausalLM} on \texttt{meta} device and stream all $33$ shards into a zero-OOM hybrid representation (\texttt{p17\_task3\_\allowbreak qwen4\_\allowbreak 35b\_a3b.py}): (i) the static $160\text{M}$-row Layer-2 \texttt{PLE} lookup table ($38.15\,\text{GiB}$ BF16) is quantized into a $128$-way \texttt{CPU-INT8} sharded table ($19.37\,\text{GiB}$ CPU RAM, $0.00\,\text{GiB}$ GPU VRAM, $0.999978$ cosine fidelity); (ii) the $40 \times 256$ frozen routed MoE expert tensors ($60.00\,\text{GiB}$ BF16) are packed into on-GPU \texttt{NF4-Group32} buffers ($16.88\,\text{GiB}$ VRAM, $0.9884$ two-layer SwiGLU cosine fidelity), dequantizing only hit experts per batch; and (iii) all non-expert teacher backbone weights ($5.20\,\text{GiB}$) remain in \textbf{unquantized native BF16}. Crucially, both teacher and student share the \emph{exact same} frozen \texttt{NF4-Group32} routed experts and \texttt{CPU-INT8} \texttt{PLE} table during distillation and evaluation, ensuring strictly apples-to-apples teacher-vs-student retention measurement while transparently introducing $\sim 0.5\%$--$1.5\%$ quantization noise relative to an unquantized multi-GPU BF16 teacher.
+
+We replace \textbf{all 30 \texttt{Gated DeltaNet} layers} ($33{,}718{,}464$ params/layer $= 1{,}011.55\text{M}$ total) with iso-width Mode-B \texttt{Dendron} mixers ($D\!=\!2048, d_{\text{in}}\!=\!2048, d_{\text{apical}}\!=\!256$; $22{,}034{,}433$ params/mixer $= 661.03\text{M}$ total, $\mathbf{-350.52\text{M}}$ or $\mathbf{-34.65\%}$ fewer linear-mixer parameters). Optimizing the $30$ mixers together with all $40$ layers' $4$-stream Hyper-Connection projections and \texttt{RMSNorm} gains ($343{,}023{,}616$ params) yields $\mathbf{1{,}004{,}056{,}606}$ trainable BF16 parameters ($1{,}953.4\,\text{MiB}$ checkpoint delta) maintained via zero-VRAM CPU FP32 master weights (\texttt{CPUMasterAdamW}) and detached chunked-$64$ full-$248{,}320$-vocab KL+CE ($24.05\,\text{GiB}$ live teacher+student VRAM; $33.01\,\text{GiB}$ Stage-2 peak VRAM).
+
+\begin{table}[t!]
+\centering
+\small
+\caption{\textbf{Experiment~6 High-Power ($N=1{,}278$ Items @ $0.91\text{M}$ Tokens) and Boosted ($1.11\text{M}$ Tokens, Stage-2 Step $115$) Zero-Shot Evaluation} comparing \texttt{Qwen4-35B-A3B} ($30\text{L}$ \texttt{Gated DeltaNet}) vs.\ \textbf{\texttt{Dendron-4-35B-A3B}} ($30\text{L}$ iso-width \texttt{Dendron}, shared \texttt{NF4-Group32} frozen routed experts on one \texttt{A100-40GB}). $^\ast$Step-$115$ evaluation batched $16$ padded sequences/forward ($B=16$, pad token $15$) vs.\ unpadded $B=1$ at $0.91\text{M}$ tokens, causing minor $\pm 1$--$3$ item BF16 teacher shifts while evaluating teacher and student identically.}
+\label{tab:qwen4_zeroshot}
+\vspace{3pt}
+\resizebox{0.99\textwidth}{!}{%
+\begin{tabular}{llrrrrr}
+\toprule
+Benchmark & Split / Distill.\ Budget & \texttt{Qwen4-35B-A3B} (30L GDN) & \texttt{Dendron-4-35B-A3B} (30L Liquid) & Retention ($s/t$) & McNemar ($b_{10}/b_{01}$) & 30L State ($B\!=\!1$) \\
+\midrule
+\multirow{3}{*}{\texttt{HellaSwag}} & High-Power ($n=300$, $0.91\text{M}$ tok) & $71.33\% \pm 2.61\%$ & $\mathbf{62.67\%} \pm 2.79\%$ & $\mathbf{87.85\%}$ & $36 / 10$ ($p=1.6\text{e-}4$) & \multirow{14}{*}{\shortstack[r]{$62.156\,\text{MiB}$ \\ $\downarrow$ \\ $\mathbf{0.703\,\text{MiB}}$ \\ ($\mathbf{88.4\times}$ smaller)}} \\
+ & Prefix ($n=100$, $0.91\text{M}$ tok) & $72.00\% \pm 4.49\%$ & $\mathbf{68.00\%} \pm 4.66\%$ & $\mathbf{94.44\%}$ & $9 / 5$ ($p=0.42$) & \\
+ & Boosted$^\ast$ ($n=100$, $1.11\text{M}$ tok) & $74.00\% \pm 4.39\%$ & $\mathbf{68.00\%} \pm 4.66\%$ & $\mathbf{91.89\%}$ & $12 / 6$ ($p=0.24$) & \\
+\cmidrule{1-6}
+\multirow{3}{*}{\texttt{ARC-Easy}} & High-Power ($n=300$, $0.91\text{M}$ tok) & $78.67\% \pm 2.36\%$ & $60.33\% \pm 2.82\%$ & $76.69\%$ & $68 / 13$ ($p=3.7\text{e-}10$) & \\
+ & Prefix ($n=100$, $0.91\text{M}$ tok) & $77.00\% \pm 4.21\%$ & $63.00\% \pm 4.83\%$ & $81.82\%$ & $20 / 6$ ($p=0.009$) & \\
+ & Boosted$^\ast$ ($n=100$, $1.11\text{M}$ tok) & $76.00\% \pm 4.27\%$ & $\mathbf{67.00\%} \pm 4.70\%$ & $\mathbf{88.16\%}$ & $12 / 3$ ($p=0.035$) & \\
+\cmidrule{1-6}
+\multirow{3}{*}{\texttt{Winogrande}} & High-Power ($n=300$, $0.91\text{M}$ tok) & $71.00\% \pm 2.62\%$ & $54.67\% \pm 2.87\%$ & $77.00\%$ & $71 / 22$ ($p=4.2\text{e-}7$) & \\
+ & Prefix ($n=100$, $0.91\text{M}$ tok) & $73.00\% \pm 4.44\%$ & $57.00\% \pm 4.95\%$ & $78.08\%$ & $24 / 8$ ($p=0.007$) & \\
+ & Boosted$^\ast$ ($n=100$, $1.11\text{M}$ tok) & $70.00\% \pm 4.58\%$ & $\mathbf{62.00\%} \pm 4.85\%$ & $\mathbf{88.57\%}$ & $18 / 10$ ($p=0.18$) & \\
+\cmidrule{1-6}
+\multirow{3}{*}{\texttt{ARC-Challenge}} & Full Val ($n=299$, $0.91\text{M}$ tok) & $60.87\% \pm 2.82\%$ & $41.47\% \pm 2.85\%$ & $68.13\%$ & $70 / 12$ ($p=6.0\text{e-}11$) & \\
+ & Prefix ($n=100$, $0.91\text{M}$ tok) & $64.00\% \pm 4.80\%$ & $47.00\% \pm 4.99\%$ & $73.44\%$ & $21 / 4$ ($p=9.1\text{e-}4$) & \\
+ & Boosted$^\ast$ ($n=100$, $1.11\text{M}$ tok) & $61.00\% \pm 4.88\%$ & $43.00\% \pm 4.95\%$ & $70.49\%$ & $21 / 3$ ($p=2.8\text{e-}4$) & \\
+\cmidrule{1-6}
+\multirow{2}{*}{\texttt{C-Eval} ZH (4 Sub.)} & Full Val ($n=79$, $0.91\text{M}$ tok) & $67.09\% \pm 5.29\%$ & $46.84\% \pm 5.61\%$ & $69.81\%$ & $21 / 5$ ($p=0.0025$) & \\
+ & Boosted$^\ast$ ($n=79$, $1.11\text{M}$ tok) & $68.35\% \pm 5.23\%$ & $\mathbf{54.43\%} \pm 5.60\%$ & $\mathbf{79.63\%}$ & $15 / 4$ ($p=0.019$) & \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\paragraph{Rapid $\sim 1.1\text{M}$-Token Convergence, $88.4\times$ State Compression, Zero-OOM $35\text{B}$ Wall-Clock Grounding, and Diagnostics.}
+Due to on-the-fly Python dequantization across $40$ \texttt{NF4} MoE layers ($\sim 86$--$126\,\text{s}$/Stage-2 step), we evaluated an initial budget of $0.91\text{M}$ tokens ($240$ Stage-1 steps $= 0.737\text{M}$ tokens, $\text{CosSim}\!: -0.0011 \to 0.7905$; plus $50$--$55$ Stage-2 steps, $\text{KL}=1.2828, \text{PPL}=18.72$) followed by $+65$ resumed Stage-2 steps reaching $\mathbf{1.11\text{M}}$ \textbf{tokens total} (Stage-2 step~$115$, $4.27\,\text{h}$ Stage-1+2 compute, lowering Stage-2 $\text{CE}\!: 2.9297 \to 2.2522$ and $\text{PPL}\!: 18.72 \to 9.51$ at step~$115$, troughing at $\text{KL}=1.0858, \text{PPL}=7.05$ at step~$90$---still $\mathbf{37\times}$ \textbf{fewer distillation tokens} than Experiment~4's $40.96\text{M}$):
+\begin{enumerate}[leftmargin=1.8em,itemsep=2pt,topsep=2pt]
+    \item \textbf{Exact $88.4\times$ Recurrent State Compression ($88.0\times$ 30-Layer Mixer State):} Across $T \in \{1024, 2048, 4096\}$, both models share an identical $10$-layer QSA full-attention KV cache ($20.000, 40.000, 80.000\,\text{MiB}$), while recurrent state drops from $\mathbf{62.156\,\text{MiB}}$ ($61.875\,\text{MiB}$ across $30$ \texttt{Gated DeltaNet} layers $+ 0.281\,\text{MiB}$ Layer-2 \texttt{PLE} conv state) to $\mathbf{0.703\,\text{MiB}}$ ($737{,}280\,\text{B} = 0.703125\,\text{MiB}$ across $30$ \texttt{Dendron} layers), cutting total $B\!=\!1$ cache by $\mathbf{-74.8\%}$ ($T\!=\!1024$), $\mathbf{-60.2\%}$ ($T\!=\!2048$), and $\mathbf{-43.2\%}$ ($T\!=\!4096$), and saving $\mathbf{1.92\,\text{GiB}}$ of recurrent state at $B\!=\!32$ ($1{,}989.0 \to 22.5\,\text{MiB}$).
+    \item \textbf{Benchmark Scaling from $0.91\text{M}$ to $1.11\text{M}$ Tokens (Table~\ref{tab:qwen4_zeroshot}, Figure~\ref{fig:wallclock_qwen4}b):} Adding just $+0.20\text{M}$ Stage-2 tokens ($+65$ steps) substantially closed early-distillation gaps across coreference, STEM, and Chinese knowledge: \texttt{ARC-Easy} rose from $63.0\% \to \mathbf{67.0\%}$ ($\mathbf{88.16\%}$ retention), \texttt{Winogrande} rose $+5.0$ points from $57.0\% \to \mathbf{62.0\%}$ ($\mathbf{88.57\%}$ retention, statistically indistinguishable from teacher $70.0\%$ at McNemar $p\!=\!0.18$), \texttt{C-Eval} ZH jumped $+7.59$ points from $46.84\% \to \mathbf{54.43\%}$ ($\mathbf{79.63\%}$ retention), and \texttt{HellaSwag} held at $\mathbf{68.0\%}$ ($\mathbf{91.89\%}$--$\mathbf{94.44\%}$ retention, McNemar $p \ge 0.24$).
+    \item \textbf{Zero-OOM Checkpointed $35\text{B}$ Physical Wall-Clock ODE (\textbf{\texttt{Dendron-4-35B-A3B-WallClock}}, Figure~\ref{fig:wallclock_qwen4}a):} Because \texttt{use\_cache=True} disables outer gradient checkpointing during two-turn silent-interval training, un-checkpointed expert dequantization previously spiked to $39.47\,\text{GiB}$. Wrapping frozen \texttt{NF4} expert SwiGLU execution in \texttt{torch.utils.\allowbreak checkpoint} (\texttt{run\_qwen4\_\allowbreak boost\_and\_\allowbreak wallclock.py}) reduced $40$-layer MoE two-turn backward peak VRAM by $-15.53\,\text{GiB}$ to $\mathbf{23.94\,\text{GiB}}$. Optimizing all $30$ layers' rank-$64$ physical clock parameters ($19{,}785{,}630$ params $= 659{,}521$/layer) for $200$ steps ($6{,}964\,\text{s}$, Turn-2 CE $3.6108 \to 0.0159$) preserved bit-exact $\Delta t\!=\!0$ invariance ($\max|\Delta\text{logit}| = 0.00$, $21.94\,\text{ms}$ 30-layer clock advance) and lifted $50$ unseen zero-timestamp physical duration trials from $20.0\%$ (static \texttt{Qwen4-35B-A3B}) to $\mathbf{56.0\%}$ ($28/50$, binomial $p = 1.6 \times 10^{-7}$; $80\%$ at $2.5\,\text{s}$, $40\%$ at $8\,\text{min}$, $50\%$ at $2\,\text{hr}$, $60\%$ at $9\,\text{hr}$, $50\%$ at $4\,\text{days}$). On the unseen ice-cube free-generation prompt with zero timestamp text, \texttt{advance\_wall\_clock} shifted replies from \emph{``just taken out a few seconds ago, still solid and slightly wet''} ($2.5\,\text{s}$) to \emph{``melted a bit into a small puddle''} ($8\,\text{min}$) to \emph{``left out all night, completely melted into water''} ($9\,\text{hr}$, while candidly overshooting $2\,\text{hr}$ phrasing toward overnight complete melting).
+    \item \textbf{Qualitative Behavior at $1.11\text{M}$ Tokens (\texttt{dendron\_\allowbreak qwen4\_\allowbreak 35b\_a3b\_\allowbreak eval\_report.json}):} At step~$115$, \texttt{Dendron-4-35B-A3B} completely eliminated the earlier \texttt{GSM8K} \texttt{<<...>>} and system-tag bleed while solving multi-step arithmetic ($36 - 9 = 27,\; 27 / 3 = 9$), writing the full \texttt{while left <= right:} binary-search loop up to \texttt{else}, and solving the formal rose-flower quantifier syllogism that failed in \texttt{Dendron-3.5-4B}. Candidly, under a $1.11\text{M}$-token KL+CE budget without refusal DPO/RLHF, it still complies with false-premise prompts (inventing \texttt{X-1000} on the 2023 Qin Shi Huang prompt and narrating the 1998 Mars basketball game) and exhibits minor bracket typos (\texttt{len(list1]}) in \texttt{merge\_sorted\_lists}.
+\end{enumerate}
+
+\FloatBarrier
+\section{Active Dendritic Telemetry and the Dark-Room Repetition Trap}
+\label{sec:telemetry}
+
+\begin{figure}[t!]
+\centering
+\includegraphics[width=0.99\textwidth]{fig3_active_dendrite_telemetry.pdf}
+\caption{\textbf{Active Dendritic Predictive-Coding Telemetry Across Scales ($38\text{M} \to 4\text{B}$).} (a) Both $L_2$-normalized relative MSE and unit-sphere cosine surprise cure raw-MSE norm-shrinkage failure at $38\text{M}$. (b) Standalone $\bar{S}_{\cos}$ across 5 bilingual anomaly regimes ($n=4$ matched pairs/regime, $20$ pairs total) in Mode-A \texttt{Dendron-400M} and Mode-B \texttt{Dendron-3B}, exposing the \emph{predictive-coding dark-room repetition trap}. (c) In Mode-B \texttt{Dendron-3.5-4B} (frozen MLPs), standalone $\bar{S}_{\cos}$ attenuates to $0.4675$ pooled \texttt{AUROC}, whereas output $\text{NLL}$ alone (and consequently $\bar{S}_{\cos} + 0.05\,\text{NLL}$) achieves $1.0000$.}
+\label{fig:telemetry}
+\end{figure}
+
+We evaluate layer-averaged dendritic angular surprise $\bar{S}_{\cos}$ on the 20-pair bilingual probe suite executed on Colab ($n = 4$ clean/anomalous sentence pairs per regime across 5 regimes, $N = 20$ pairs / $40$ sentences total; exact Mann-Whitney U \texttt{AUROC} with $1/16 = 0.0625$ per-regime resolution, where $1.0000$ corresponds to two-sided permutation $p = 2/\binom{8}{4} = 0.0286$): \texttt{mid\_corrupt\_en/zh}, \texttt{factual\_absurd\_en/zh}, and \texttt{ood\_anomaly} (repetitive symbol strings such as \texttt{\#\#\#\$\$\$@@@ === 00001111}). Table~\ref{tab:auroc_all} (reporting both 5-regime macro-averages and 20-pair pooled micro-\texttt{AUROC} cleanly separated) and Figure~\ref{fig:telemetry} yield three candid takeaways:
+
+\begin{table}[t!]
+\centering
+\small
+\caption{\textbf{Cross-Scale Active Dendritic Anomaly Detection (\texttt{AUROC} and Cohen's $d$)} on the 20-pair bilingual probe suite ($n=4$ pairs/regime). \texttt{400M} and \texttt{4-35B-A3B} evaluated on \texttt{A100} (BF16); \texttt{3.5-4B} evaluated on \texttt{T4} (FP16). Macro-average (unweighted mean of the 5 regime \texttt{AUROC}s) and pooled micro-\texttt{AUROC} ($20 \times 20 = 400$ cross-pairs) are reported on separate rows to prevent metric conflation.}
+\label{tab:auroc_all}
+\vspace{3pt}
+\resizebox{0.99\textwidth}{!}{%
+\begin{tabular}{lrrrrrrr}
+\toprule
+Bilingual Anomaly Regime ($n=4$ pairs each) & \texttt{400M} Base $S_{\cos}$ ($d$) & \texttt{400M} SFT $S_{\cos}$ ($d$) & \texttt{3B} $S_{\cos}$ ($d$) & \texttt{3.5-4B} $S_{\cos}$ ($d$) & \texttt{4-35B-A3B} $S_{\cos}$ ($d$) & Output $\text{NLL}$ Alone & Dual $S_{\cos}\!+\!0.05\,\text{NLL}$ \\
+\midrule
+\texttt{mid\_corrupt\_en} (EN semantic derailment) & $\mathbf{1.0000}$ ($+5.68$) & $\mathbf{1.0000}$ ($+6.89$) & $0.6250$ ($+0.69$) & $\mathbf{1.0000}$ ($+1.84$) & $\mathbf{1.0000}$ ($+5.92$) & $\mathbf{1.0000}$ & $\mathbf{1.0000}$ \\
+\texttt{mid\_corrupt\_zh} (ZH semantic derailment) & $\mathbf{1.0000}$ ($+2.67$) & $0.9375$ ($+2.01$) & $0.9375$ ($+1.70$) & $0.5000$ ($-0.27$) & $\mathbf{1.0000}$ ($+3.93$) & $\mathbf{1.0000}$ & $\mathbf{1.0000}$ \\
+\texttt{factual\_absurd\_en} (EN fluent absurdity) & $\mathbf{1.0000}$ ($+2.39$) & $\mathbf{1.0000}$ ($+1.99$) & $\mathbf{1.0000}$ ($+1.95$) & $0.5000$ ($+0.24$) & $0.5625$ ($-0.14$) & $\mathbf{1.0000}$ & $\mathbf{1.0000}$ \\
+\texttt{factual\_absurd\_zh} (ZH fluent absurdity) & $0.6875$ ($+0.95$) & $0.5625$ ($+0.62$) & $0.6250$ ($+0.51$) & $0.3125$ ($-0.90$) & $\mathbf{0.8750}$ ($+1.26$) & $\mathbf{1.0000}$ & $\mathbf{1.0000}$ \\
+\texttt{ood\_anomaly} (repetitive symbols / dark-room) & $0.2500$ ($-1.04$) & $0.2500$ ($-0.97$) & $0.0000$ ($-3.01$) & $0.1875$ ($-1.03$) & $0.1875$ ($-1.48$) & $\mathbf{1.0000}$ & $\mathbf{1.0000}$ \\
+\midrule
+\textbf{Macro-Average \texttt{AUROC} (Mean of 5 Regimes)} & $0.7875$ & $0.7500$ & $0.6375$ & $0.5000$ & $\mathbf{0.7250}$ & $\mathbf{1.0000}$ & $\mathbf{1.0000}$ \\
+\textbf{Pooled Micro-\texttt{AUROC} ($N=20$ Pairs)} & $0.7850$ & --- & --- & $0.4675$ & $\mathbf{0.6750}$ & $\mathbf{1.0000}$ & $0.9900$--$\mathbf{1.0000}$ \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\begin{enumerate}[leftmargin=1.8em,itemsep=2.5pt,topsep=2pt]
+    \item \textbf{Mode-A Every-Layer FFN Placement vs.\ Mode-B Frozen-MLP Attenuation and Hyper-Connection Recovery:} When active dendrites govern $100\%$ of FFN blocks from scratch (\texttt{Dendron-400M}, Mode~A), standalone $\bar{S}_{\cos}$ achieves $1.0000$ \texttt{AUROC} ($d \in [+2.39, +6.89]$) across \texttt{mid\_corrupt\_en}, \texttt{mid\_corrupt\_zh}, and \texttt{factual\_absurd\_en} prior to any vocabulary projection. Conversely, in Mode-B \texttt{Dendron-3.5-4B} (where all $32$ dense \texttt{Qwen3\_5MLP} blocks and single-stream residuals are rigid), standalone $\bar{S}_{\cos}$ drops to $0.4675$ pooled \texttt{AUROC}. Strikingly, in \texttt{Dendron-4-35B-A3B}---where all $40$ layers' $4$-stream Low-Rank Hyper-Connections adapt alongside the $30$ \texttt{Dendron} mixers---standalone $\bar{S}_{\cos}$ rebounds to $\mathbf{1.0000}$ on both \texttt{mid\_corrupt\_en} ($d\!=\!+5.92$) and \texttt{mid\_corrupt\_zh} ($d\!=\!+3.93$), $\mathbf{0.8750}$ on \texttt{factual\_absurd\_zh} ($d\!=\!+1.26$), and $\mathbf{0.6750}$ pooled ($\mathbf{0.7250}$ macro-average, Figure~\ref{fig:wallclock_qwen4}d), suggesting multi-stream residual routing helps preserve predictive-coding geometry alongside frozen expert banks.
+    \item \textbf{The Predictive-Coding Repetition (``Dark-Room'') Trap:} Across all scales ($400\text{M}$, $3\text{B}$, and $4\text{B}$), repetitive symbol runs (\texttt{\#\#\#\$\$\$@@@ === 0000}) yield \emph{lower} local dendritic surprise than natural language ($\texttt{AUROC} \in [0.0000, 0.2500]$, $d \in [-3.01, -0.97]$), because $x_{t-1} \mapsto v_{a,t}$ trivially predicts locally repeated states. This illustrates the active-inference \emph{dark-room paradox} \cite{friston2012darkroom} inside deep sequence models: local single-step latent prediction error mistakes degenerate repetition loops for hyper-predictable states.
+    \item \textbf{Dominance of $\text{NLL}$ in Static Dual-Sensor Scoring:} While $S_{\text{dual}} = \bar{S}_{\cos} + 0.05\,\text{NLL}$ reaches $1.0000$ across all 5 regimes, we emphasize candidly that (i) output $\text{NLL}$ alone already achieves $1.0000$ on these forced-prefix external anomalies, (ii) because $\Delta \bar{S}_{\cos} \approx 0.015$ whereas $0.05\,\Delta\text{NLL} \approx 0.15$--$0.50$ (with $\gamma = 0.05$ chosen post-hoc on the same 20 pairs), $S_{\text{dual}}$ is dominated by $\text{NLL}$ here. Whether internal Mode-A $\bar{S}_{\cos}$ provides complementary early-layer or free-running self-generation drift detection---where a model sampling its own high-probability tokens has low self-NLL by construction---remains a testable hypothesis requiring held-out calibration and direct comparison against hidden-state probes such as \texttt{SAPLMA} \cite{azaria2023internal}.
+\end{enumerate}
+
+\section{Limitations and Future Directions}
+\label{sec:limitations}
+
+We highlight five concrete limitations that define the boundary of our current evidence:
+\begin{enumerate}[leftmargin=1.8em,itemsep=2pt,topsep=2pt]
+    \item \textbf{Parameter and Distillation Confounders in Experiment~4:} Replacing $24$ \texttt{Gated DeltaNet} layers ($42.14\text{M}$ params/layer) with Mode-B \texttt{Dendron} mixers ($24.26\text{M}$ params/layer) simultaneously reduced model size by $429.1\text{M}$ parameters ($-818.4\,\text{MiB}$ FP16) and trained from random mixer initialization on $40.96\text{M}$ tokens. Isolating $1\text{D}$-vector vs.\ $2\text{D}$-matrix state geometry on \texttt{Winogrande} ($-15.0$ points) requires both a re-initialized \texttt{GDN}$\to$\texttt{GDN} $40.96\text{M}$-token control and a parameter-matched ($d_{\text{in}} \approx 3072$) \texttt{Dendron} control.
+    \item \textbf{Missing Factorial Ablation, Subquadratic Baselines, and Post-Training $\tau_{\text{eff}}$ Histograms:} Experiment~1 varied the sequence mixer and dendritic FFN jointly across two scales (single seed) against \texttt{Llama} without a $2 \times 2$ (\texttt{Attn}/\texttt{Liquid} $\times$ \texttt{SwiGLU}/\texttt{DendriticFFN}) factorial grid or iso-parameter \texttt{Mamba-2}/\texttt{GLA} baselines, and we have not yet plotted the post-training empirical $\tau_{\text{eff}} = (\Delta_t \lambda_t)^{-1}$ distribution verifying how far channels expand from their $[0.87, 5.33]$-token step-0 initialization toward the $1024$-token base floor.
+    \item \textbf{Benchmark Protocol, Sample Sizes, and Arithmetic Template Overlap:} Cloud zero-shot benchmarks used deterministic validation prefixes ($n = 57$--$120$) with continuation log-likelihood rather than full-dataset \texttt{lm-evaluation-harness} runs; dendritic probes used $n = 4$ pairs/regime ($N = 20$), and one synthetic Chinese arithmetic anchor overlapped the algebraic template of qualitative Prompt~2. Evaluation on the full unseen \texttt{GSM8K} test split and full \texttt{lm-eval} validation suites is needed for definitive leaderboard comparison.
+    \item \textbf{Hardware Kernel Parity and Ungraphed $B\!=\!1$ Decode:} Experiment~4 latency was measured in a single post-warmup pass on Turing \texttt{T4} (where \texttt{Qwen3.5-4B} used Hugging Face's fallback \texttt{Gated DeltaNet} path); multi-trial median benchmarks on Ampere/Hopper with compiled \texttt{fla} and \texttt{causal-conv1d} kernels, as well as a \texttt{torch.cuda.CUDAGraph}-captured $T\!=\!1$ Triton decode kernel, remain future engineering steps.
+    \item \textbf{Unverified Multimodal VQA Retention and Single-\texttt{A100-40GB} MoE Quantization/Token Budget:} Although vision towers were preserved or skipped during text distillation, multimodal VQA retention awaits testing. In Experiment~6, fitting \texttt{Qwen4-35B-A3B} ($105.84\,\text{GiB}$ BF16) onto a single \texttt{A100-40GB} required \texttt{NF4-Group32} frozen routed experts ($\sim 0.5\%$--$1.5\%$ teacher quantization ceiling noise and on-the-fly Python dequantization limiting Stage~2 to $1.11\text{M}$ tokens). While expert-level \texttt{torch.utils.\allowbreak checkpoint} lowered $40$-layer MoE wall-clock backward VRAM from $39.47$ to $23.94\,\text{GiB}$ ($56.0\%$ unseen zero-timestamp accuracy), scaling \texttt{Dendron-4-35B-A3B} Stage~2 to $50\text{M}$--$200\text{M}$ tokens + refusal alignment in native BF16/FP8 on \texttt{H100}/\texttt{B200} hardware is an immediate next step.
+\end{enumerate}
+
+\section{Conclusion and Reproducibility Statement}
+\label{sec:conclusion}
+
+We introduced \textbf{\texttt{Dendron}}, combining hardware-fused chunk-parallel diagonal continuous-time liquid sequence mixers, physical silent-interval wall-clock ODE grounding, $25\%$ \texttt{QK-RMSNorm}/QSA rotary attention, and scale-normalized active dendritic predictive coding. Across tabula-rasa pretraining up to $389.3\text{M}$ parameters ($5.0\text{B}$ bilingual tokens), zero-timestamp physical elapsed-time grounding ($62.0\%$ at $4\text{B}$ and $56.0\%$ at $35\text{B-A3B}$ vs.\ $20.0\%$ static ceiling with exact $\Delta t\!=\!0$ invariance), and surgical transplantation into \texttt{Qwen2.5-3B-Instruct}, \texttt{Qwen3.5-4B} ($\mathbf{93.9\times}$ recurrent state compression), and \texttt{Qwen4-35B-A3B} ($\mathbf{88.4\times}$ recurrent state compression, $88\%$--$94\%$ retention on \texttt{HellaSwag}/\texttt{ARC-Easy}/\texttt{Winogrande} in $1.11\text{M}$ tokens on a single \texttt{A100-40GB}), \texttt{Dendron} establishes a hardware-portable, continuous-time $1\text{D}$ recurrent foundation for always-on desktop and multi-branch reasoning agents.
+
+\paragraph{Reproducibility and Licensing.}
+All source code (\texttt{triton\_\allowbreak cfc\_\allowbreak kernels\_v2.py}, \texttt{dendro\allowbreak liquid\_\allowbreak v2\_model.py}, \texttt{train\_\allowbreak dendro\allowbreak liquid\_colab.py}, \texttt{p15\_\allowbreak mohawk\_\allowbreak dendron\_3b.py}, \texttt{p16\_\allowbreak qwen35\_\allowbreak dendron\_4b.py}, \texttt{p17\_\allowbreak tasks12\_\allowbreak wallclock\_\allowbreak and\_hf.py}, \texttt{p17\_\allowbreak task3\_\allowbreak qwen4\_\allowbreak 35b\_a3b.py}, \texttt{run\_\allowbreak qwen4\_\allowbreak boost\_\allowbreak and\_\allowbreak wallclock.py}, \texttt{eval\_\allowbreak 400m\_\allowbreak full.py}) and verification logs (\texttt{p13\_5\_\allowbreak triton\_\allowbreak scaling\_\allowbreak duel\_\allowbreak results.json}, \texttt{triton\_\allowbreak gradcheck\_\allowbreak and\_\allowbreak param\_audit.json}, \texttt{dendron\_\allowbreak 35\_4b\_\allowbreak eval\_report.json}, \texttt{wallclock\_\allowbreak eval\_report.json}, \texttt{dendron\_\allowbreak qwen4\_\allowbreak 35b\_a3b\_\allowbreak eval\_report.json}) are included in the repository (archived permanently at Zenodo DOI \href{https://doi.org/10.5281/zenodo.25827620}{\texttt{10.5281/zenodo.25827620}}). Code, tabula-rasa \texttt{Dendron-400M} weights, \texttt{Dendron-3.5-4B(-WallClock)} weights, and \texttt{Dendron-4-35B-A3B(-WallClock)} delta weights (derived from Apache-2.0 \texttt{Qwen/Qwen3.5-4B} and \texttt{Qwen/Qwen4-35B-A3B}) are released under \textbf{Apache-2.0}; \texttt{Dendron-3B} delta weights inherit the upstream \textbf{Qwen Research License} of \texttt{Qwen/Qwen2.5-3B-Instruct}. Compute breakdown: Exp.~1 took $10.1\,\text{min}$ on a $12\,\text{GiB}$ RTX 5070 Ti Laptop GPU; Exp.~2--4 took $32.4\,\text{h}$ on \texttt{A100-SXM4-80GB} plus $5.0\,\text{min}$ on \texttt{T4-16GB}; Exp.~5--6 took $8.9\,\text{h}$ on one \texttt{A100-SXM4-40GB}.
+
+\begin{thebibliography}{99}
+\small
+
+\bibitem{acharya2022dendritic}
+J.~Acharya, A.~Basu, M.~E. Legenstein, T.~Limbacher, P.~Poirazi, and X.~Wu.
+\newblock Dendritic computing: Branching deeper into machine learning.
+\newblock \emph{Neuroscience}, 489:275--289, 2022.
+
+\bibitem{azaria2023internal}
+A.~Azaria and T.~Mitchell.
+\newblock The internal state of an LLM knows when it's lying.
+\newblock In \emph{Findings of the Association for Computational Linguistics: EMNLP}, pages 967--976, 2023.
+
+\bibitem{beck2024xlstm}
+M.~Beck, K.~P{\"o}ppel, M.~Spanring, A.~Auer, O.~Prudnikova, M.~Kopp, G.~Klambauer, J.~Brandstetter, and S.~Hochreiter.
+\newblock xLSTM: Extended long short-term memory.
+\newblock In \emph{Advances in Neural Information Processing Systems (NeurIPS)}, 2024.
+
+\bibitem{bick2024mohawk}
+A.~Bick, K.~Y. Li, E.~P. Xing, J.~Z. Kolter, and A.~Gu.
+\newblock Transformers to SSMs: Distilling quadratic knowledge to subquadratic models.
+\newblock In \emph{Advances in Neural Information Processing Systems (NeurIPS)}, 2024.
+
+\bibitem{blelloch1990prefix}
+G.~E. Blelloch.
+\newblock Prefix sums and their applications.
+\newblock Technical Report CMU-CS-90-190, Carnegie Mellon University, 1990.
+
+\bibitem{chavlis2021dendritic}
+S.~Chavlis and P.~Poirazi.
+\newblock Drawing inspiration from biological dendrites to empower artificial neural networks.
+\newblock \emph{Current Opinion in Neurobiology}, 70:1--10, 2021.
+
+\bibitem{chen2021simsiam}
+X.~Chen and K.~He.
+\newblock Exploring simple Siamese representation learning.
+\newblock In \emph{IEEE/CVF Conference on Computer Vision and Pattern Recognition (CVPR)}, pages 15750--15758, 2021.
+
+\bibitem{dao2024mamba2}
+T.~Dao and A.~Gu.
+\newblock Transformers are SSMs: Generalized models and efficient algorithms through structured state space duality.
+\newblock In \emph{International Conference on Machine Learning (ICML)}, 2024.
+
+\bibitem{de2024griffin}
+S.~De, S.~L. Smith, A.~Fernando, A.~Botev, G.~Cristian-Muraru, A.~Gu, R.~Haroun, L.~Berrada, Y.~Chen, S.~Srinivasan, et~al.
+\newblock Griffin: Mixing gated linear recurrences with local attention for efficient language models.
+\newblock \emph{arXiv preprint arXiv:2402.19427}, 2024.
+
+\bibitem{dehghani2023scaling}
+M.~Dehghani, J.~Djolonga, B.~Mustafa, P.~Padlewski, J.~Heek, J.~Gilmer, A.~P. Steiner, M.~Caron, R.~Geirhos, I.~Alabdulmohsin, et~al.
+\newblock Scaling vision transformers to 22 billion parameters.
+\newblock In \emph{International Conference on Machine Learning (ICML)}, 2023.
+
+\bibitem{dong2024hymba}
+X.~Dong, Y.~Fu, S.~Diao, W.~Byeon, Z.~Chen, A.~S. Mahabaleshwarkar, S.-Y. Liu, M.~Van~Keirsbilck, M.-H. Chen, Y.~Su, et~al.
+\newblock Hymba: A hybrid-head architecture for small language models.
+\newblock \emph{arXiv preprint arXiv:2411.13676}, 2024.
+
+\bibitem{feng2024were}
+L.~Feng, F.~Tung, M.~O. Ahmed, Y.~Bengio, and H.~Hajimirsadeghi.
+\newblock Were RNNs all we needed?
+\newblock \emph{arXiv preprint arXiv:2410.01201}, 2024.
+
+\bibitem{friston2010free}
+K.~Friston.
+\newblock The free-energy principle: A unified brain theory?
+\newblock \emph{Nature Reviews Neuroscience}, 11(2):127--138, 2010.
+
+\bibitem{friston2012darkroom}
+K.~Friston, C.~Thornton, and A.~Clark.
+\newblock Free-energy minimization and the dark-room problem.
+\newblock \emph{Frontiers in Psychology}, 3:130, 2012.
+
+\bibitem{grill2020byol}
+J.-B. Grill, F.~Strub, F.~Altch{\'e}, C.~Tallec, P.~Richemond, E.~Buchatskaya, C.~Doersch, B.~Avila~Pires, Z.~Guo, M.~Gheshlaghi~Azar, et~al.
+\newblock Bootstrap your own latent: A new approach to self-supervised learning.
+\newblock In \emph{Advances in Neural Information Processing Systems (NeurIPS)}, 2020.
+
+\bibitem{gu2023mamba}
+A.~Gu and T.~Dao.
+\newblock Mamba: Linear-time sequence modeling with selective state spaces.
+\newblock \emph{arXiv preprint arXiv:2312.00752}, 2023.
+
+\bibitem{gu2022s4}
+A.~Gu, K.~Goel, and C.~R{\'e}.
+\newblock Efficiently modeling long sequences with structured state spaces.
+\newblock In \emph{International Conference on Learning Representations (ICLR)}, 2022.
+
+\bibitem{hasani2021liquid}
+R.~Hasani, M.~Lechner, A.~Amini, D.~Rus, and R.~Grosu.
+\newblock Liquid time-constant networks.
+\newblock In \emph{AAAI Conference on Artificial Intelligence}, volume~35, pages 7657--7666, 2021.
+
+\bibitem{hasani2022cfc}
+R.~Hasani, M.~Lechner, A.~Amini, L.~Liebenwein, A.~Ray, M.~Tschaikowski, G.~Teschl, and D.~Rus.
+\newblock Closed-form continuous-time neural networks.
+\newblock \emph{Nature Machine Intelligence}, 4(11):992--1003, 2022.
+
+\bibitem{iyer2022avoiding}
+A.~Iyer, K.~Grewal, A.~Velu, L.~O. Souza, J.~Forest, and S.~Ahmad.
+\newblock Avoiding catastrophe: Active dendrites enable multi-task learning in dynamic environments.
+\newblock \emph{Frontiers in Neurorobotics}, 16:846219, 2022.
+
+\bibitem{jelassi2024repeat}
+S.~Jelassi, D.~Brandfonbrener, S.~M. Kakade, and E.~Malach.
+\newblock Repeat after me: Transformers are better than state space models at copying.
+\newblock In \emph{International Conference on Machine Learning (ICML)}, 2024.
+
+\bibitem{larkum2013cellular}
+M.~E. Larkum.
+\newblock A cellular mechanism for cortical associations: An organizing principle for the cerebral cortex.
+\newblock \emph{Trends in Neurosciences}, 36(3):141--151, 2013.
+
+\bibitem{lieber2024jamba}
+O.~Lieber, B.~Lenz, H.~Bata, G.~Cohen, J.~Osin, I.~Dalmedigos, E.~Safahi, S.~Meirom, Y.~Belinkov, S.~Shalev-Shwartz, et~al.
+\newblock Jamba: A hybrid Transformer-Mamba language model.
+\newblock \emph{arXiv preprint arXiv:2403.19887}, 2024.
+
+\bibitem{liquidai2024lfm}
+Liquid~AI.
+\newblock Liquid Foundation Models: First-principles continuous-time generative models.
+\newblock Technical Blog (\url{https://www.liquid.ai/liquid-foundation-models}), 2024.
+
+\bibitem{martin2018parallelizing}
+E.~Martin and C.~Cundy.
+\newblock Parallelizing linear recurrent neural nets over sequence length.
+\newblock In \emph{International Conference on Learning Representations (ICLR)}, 2018.
+
+\bibitem{mercat2024linearizing}
+J.~Mercat, I.~Vasiljevic, S.~Keh, K.~Arora, A.~Dave, A.~Gaidon, and T.~Kollar.
+\newblock Linearizing large language models.
+\newblock \emph{arXiv preprint arXiv:2405.06640}, 2024.
+
+\bibitem{peng2023rwkv}
+B.~Peng, E.~Alcaide, Q.~Anthony, A.~Albalak, S.~Arcadinho, S.~Biderman, H.~Cao, X.~Cheng, M.~Chung, M.~Grella, et~al.
+\newblock RWKV: Reinventing RNNs for the Transformer era.
+\newblock In \emph{Findings of the Association for Computational Linguistics: EMNLP}, 2023.
+
+\bibitem{peng2024eagle}
+B.~Peng, D.~Goldstein, Q.~Anthony, A.~Albalak, E.~Alcaide, S.~Biderman, E.~Cheah, X.~Du, T.~Ferdinan, H.~Hou, et~al.
+\newblock Eagle and Finch: RWKV with matrix-valued states and dynamic recurrence.
+\newblock \emph{arXiv preprint arXiv:2404.05892}, 2024.
+
+\bibitem{qin2023hgrn}
+Z.~Qin, S.~Yang, and Y.~Zhong.
+\newblock Hierarchically gated recurrent neural network for sequence modeling.
+\newblock In \emph{Advances in Neural Information Processing Systems (NeurIPS)}, 2023.
+
+\bibitem{qin2024hgrn2}
+Z.~Qin, S.~Yang, W.~Sun, X.~Shen, D.~Li, W.~Sun, and Y.~Zhong.
+\newblock HGRN2: Gated linear RNNs with state expansion.
+\newblock \emph{arXiv preprint arXiv:2404.07904}, 2024.
+
+\bibitem{qwen25_2024}
+Qwen~Team.
+\newblock Qwen2.5 technical report.
+\newblock \emph{arXiv preprint arXiv:2412.15115}, 2024.
+
+\bibitem{qwen35_2026}
+Qwen~Team.
+\newblock \texttt{Qwen/Qwen3.5-4B} model card and repository.
+\newblock Hugging Face Hub (\url{https://huggingface.co/Qwen/Qwen3.5-4B}), 2026.
+
+\bibitem{qwen4_2026}
+Qwen~Team.
+\newblock \texttt{Qwen/Qwen4-35B-A3B} model card and \texttt{Qwen4Moe} implementation.
+\newblock Hugging Face Hub (\url{https://huggingface.co/Qwen/Qwen4-35B-A3B}), December 2026.
+
+\bibitem{rao1999predictive}
+R.~P.~N. Rao and D.~H. Ballard.
+\newblock Predictive coding in the visual cortex: A functional interpretation of some extra-classical receptive-field effects.
+\newblock \emph{Nature Neuroscience}, 2(1):79--87, 1999.
+
+\bibitem{ren2024samba}
+L.~Ren, Y.~Liu, Y.~Lu, Y.~Shen, C.~Liang, and W.~Chen.
+\newblock Samba: Simple hybrid state space models for efficient unlimited context language modeling.
+\newblock \emph{arXiv preprint arXiv:2406.07522}, 2024.
+
+\bibitem{schlag2021linear}
+I.~Schlag, K.~Irie, and J.~Schmidhuber.
+\newblock Linear Transformers are secretly fast weight programmers.
+\newblock In \emph{International Conference on Machine Learning (ICML)}, 2021.
+
+\bibitem{sezener2021rapid}
+E.~Sezener, A.~Grabska-Barwi{\'n}ska, D.~Kostadinov, M.~Beau, S.~Krishnagopal, D.~Budden, M.~Hutter, J.~Veness, M.~Botvinick, C.~Clopath, et~al.
+\newblock A rapid and efficient learning rule for biological neural circuits.
+\newblock \emph{bioRxiv preprint 2021.03.10.434756}, 2021.
+
+\bibitem{su2024roformer}
+J.~Su, M.~Ahmed, Y.~Lu, S.~Pan, W.~Bo, and Y.~Liu.
+\newblock RoFormer: Enhanced transformer with rotary position embedding.
+\newblock \emph{Neurocomputing}, 568:127063, 2024.
+
+\bibitem{touvron2023llama}
+H.~Touvron, L.~Martin, K.~Stone, P.~Albert, A.~Almahairi, Y.~Babaei, N.~Bashlykov, S.~Batra, P.~Bhargava, S.~Bhosale, et~al.
+\newblock Llama 2: Open foundation and fine-tuned chat models.
+\newblock \emph{arXiv preprint arXiv:2307.09288}, 2023.
+
+\bibitem{vaswani2017attention}
+A.~Vaswani, N.~Shazeer, N.~Parmar, J.~Uszkoreit, L.~Jones, A.~N. Gomez, {\L}.~Kaiser, and I.~Polosukhin.
+\newblock Attention is all you need.
+\newblock In \emph{Advances in Neural Information Processing Systems (NeurIPS)}, 2017.
+
+\bibitem{waleffe2024mamba}
+R.~Waleffe, W.~Byeon, D.~Riach, B.~Norick, V.~Korthikanti, T.~Dao, A.~Gu, A.~Hatamizadeh, S.~Singh, D.~Narasimhan, et~al.
+\newblock An empirical study of Mamba-based language models.
+\newblock \emph{arXiv preprint arXiv:2406.07887}, 2024.
+
+\bibitem{wang2024mambainllama}
+J.~Wang, T.~Paliotta, A.~May, A.~M. Rush, and T.~Dao.
+\newblock The Mamba in the Llama: Distilling and accelerating hybrid models.
+\newblock In \emph{Advances in Neural Information Processing Systems (NeurIPS)}, 2024.
+
+\bibitem{yang2024gateddeltanet}
+S.~Yang, J.~Kautz, and A.~Hatamizadeh.
+\newblock Gated Delta Networks: Improving Mamba2 with delta rule.
+\newblock \emph{arXiv preprint arXiv:2412.06464}, 2024.
+
+\bibitem{yang2024gla}
+S.~Yang, B.~Wang, Y.~Shen, R.~Panda, and Y.~Kim.
+\newblock Gated linear attention transformers with hardware-efficient training.
+\newblock In \emph{International Conference on Machine Learning (ICML)}, 2024.
+
+\bibitem{yang2024deltanet}
+S.~Yang, B.~Wang, Y.~Zhang, Y.~Shen, and Y.~Kim.
+\newblock Parallelizing linear transformers with the delta rule over sequence length.
+\newblock In \emph{Advances in Neural Information Processing Systems (NeurIPS)}, 2024.
+
+\bibitem{zhang2024lolcats}
+M.~Zhang, S.~Arora, R.~Chalamala, A.~Wu, B.~Spector, A.~Singhal, K.~Ramesh, and C.~R{\'e}.
+\newblock LoLCATs: On low-rank linearizing of large language models.
+\newblock \emph{arXiv preprint arXiv:2410.10254}, 2024.
+
+\end{thebibliography}
+
+\clearpage
+\appendix
+
+\section{Exact Parameter and Recurrent State Byte Accounting}
+\label{app:accounting}
+
+\paragraph{Total and Trainable Parameter Counts in Surgical Transplants.}
+For a Mode-B transplanted \texttt{Dendron} mixer with model width $D$, inner liquid width $d_{\text{in}}$, causal depthwise kernel $k=4$ (with bias), and apical bottleneck $d_{\text{apical}}$, the exact parameter count per mixer is:
+\begin{equation}
+    P_{\text{mixer}}(D, d_{\text{in}}, d_{\text{apical}}) = \underbrace{4 D d_{\text{in}}}_{W_{\text{in}}} + \underbrace{2 d_{\text{in}}}_{b_\tau, b_\Delta} + \underbrace{5 d_{\text{in}}}_{\text{Conv1D}_{k=4}} + \underbrace{d_{\text{in}} D}_{W_{\text{out}}} + \underbrace{2 D d_{\text{apical}}}_{W_{\text{down}}, W_{\text{up}}} + \underbrace{1}_{\eta_{\text{err}}}.
+\end{equation}
+\begin{itemize}[leftmargin=1.6em,itemsep=2pt,topsep=2pt]
+    \item \textbf{Experiment~3 (\texttt{Qwen2.5-3B-Instruct} $\to$ \texttt{Dendron-3B}):} Stock \texttt{Qwen2.5-3B-Instruct} has $3{,}085{,}938{,}688$ parameters ($9{,}439{,}744$ per GQA layer; $27 \times 9{,}439{,}744 = 254{,}873{,}088$ across the $27$ replaced layers). With $D\!=\!2048, d_{\text{in}}\!=\!1536, d_{\text{apical}}\!=\!256$, each mixer has $P_{\text{mixer}} = 16{,}787{,}969$ parameters ($453{,}275{,}163$ across $27$ mixers, plus $(36 \times 2 + 1) \times 2048 = 149{,}504$ adapted \texttt{RMSNorm} gains $= \mathbf{453{,}424{,}667}$ trainable parameters), giving \texttt{Dendron-3B} $3{,}284{,}340{,}763$ total parameters ($+198.40\text{M}$, $+6.43\%$).
+    \item \textbf{Experiment~4 \& 5 (\texttt{Qwen3.5-4B} $\to$ \texttt{Dendron-3.5-4B} \& \texttt{WallClock}):} Stock \texttt{Qwen3.5-4B} has $4{,}539{,}265{,}536$ total multimodal parameters ($4{,}205{,}751{,}296$ text backbone $+ 333{,}514{,}240$ vision tower), with $42{,}139{,}840$ parameters per \texttt{Qwen3\_5\allowbreak Gated\allowbreak DeltaNet} layer ($24 \times 42{,}139{,}840 = 1{,}011{,}356{,}160$). With $D\!=\!2560, d_{\text{in}}\!=\!1792, d_{\text{apical}}\!=\!256$, $P_{\text{mixer}} = 24{,}260{,}865$ ($24 \times 24{,}260{,}865 = 582{,}260{,}760$ mixer params $+ (32 \times 2 + 1) \times 2560 = 166{,}400$ adapted \texttt{RMSNorm} params $= \mathbf{582{,}427{,}160}$ trainable params), giving \texttt{Dendron-3.5-4B} $4{,}110{,}170{,}136$ total parameters ($\mathbf{-429{,}095{,}400}$ parameters $= \mathbf{-818.43\,\text{MiB}}$ in FP16 weights). Adding rank-$64$ physical wall-clock ODE grounding adds $626{,}241$ params/layer ($15{,}029{,}784$ params across $24$ layers).
+    \item \textbf{Experiment~6 (\texttt{Qwen4-35B-A3B} $\to$ \texttt{Dendron-4-35B-A3B} \& \texttt{WallClock}):} Each of the $30$ \texttt{Qwen4MoeText\allowbreak Gated\allowbreak DeltaNet} layers ($D\!=\!2048, d_k\!=\!2048, d_v\!=\!4096, H_v\!=\!32, k\!=\!4$) contains $33{,}718{,}464$ parameters ($30 \times 33{,}718{,}464 = 1{,}011{,}553{,}920$). Each iso-width Mode-B \texttt{Dendron} mixer ($D\!=\!2048, d_{\text{in}}\!=\!2048, d_{\text{apical}}\!=\!256$) contains $P_{\text{mixer}} = 22{,}034{,}433$ parameters ($30 \times 22{,}034{,}433 = 661{,}032{,}990$, a $\mathbf{-350{,}520{,}930}$ or $\mathbf{-34.65\%}$ mixer parameter reduction); combined with $343{,}023{,}616$ adapted $4$-stream Low-Rank Hyper-Connection and \texttt{RMSNorm} parameters across $40$ layers, Stage~2 optimizes exactly $\mathbf{1{,}004{,}056{,}606}$ trainable BF16 parameters ($1{,}953.4\,\text{MiB}$ delta checkpoint). Adding rank-$64$ physical wall-clock ODE grounding adds $659{,}521$ params/layer ($\mathbf{19{,}785{,}630}$ params across $30$ layers).
+\end{itemize}
+
+\paragraph{Exact Byte-Level Recurrent State Footprint ($B=1$, FP16 Model / FP32 Integrator State).}
+\begin{itemize}[leftmargin=1.6em,itemsep=2pt,topsep=2pt]
+    \item \textbf{\texttt{Qwen3.5-4B} (\texttt{Gated DeltaNet}, 24 layers):} Each layer allocates a $[1, 32, 128, 128]$ FP32 matrix state ($2{,}097{,}152\,\text{B}$) and a $[1, 8192, 4]$ FP16 conv state ($65{,}536\,\text{B}$), totaling $2{,}162{,}688\,\text{B}/2^{20} = 2.0625\,\text{MiB}$/layer $\implies 24 \times 2.0625 = \mathbf{49.500\,\text{MiB}}$ ($51{,}904{,}512\,\text{B}$).
+    \item \textbf{\texttt{Dendron-3.5-4B} (\texttt{Dendron}, 24 layers):} Each layer allocates a $[1, 1792]$ FP32 continuous-time state $h$ ($7{,}168\,\text{B}$), a $[1, 1792, 3]$ FP16 conv buffer ($10{,}752\,\text{B}$), and a $[1, 1, 2560]$ FP16 causal apical buffer \texttt{last\_x} ($5{,}120\,\text{B}$), totaling $23{,}040\,\text{B}$/layer $\implies 24 \times 23{,}040 / 2^{20} = \mathbf{0.5273\,\text{MiB}}$ ($552{,}960\,\text{B}$). The exact byte ratio is $51{,}904{,}512 / 552{,}960 = \mathbf{93.867\times}$ ($\approx \mathbf{93.9\times}$); the dtype-normalized scalar count ratio is $557{,}056 / 9{,}728 = \mathbf{57.263\times}$.
+    \item \textbf{\texttt{Qwen4-35B-A3B} vs.\ \texttt{Dendron-4-35B-A3B} (30 linear layers):} Each \texttt{Qwen4MoeText\allowbreak Gated\allowbreak DeltaNet} layer allocates $[1, 32, 128, 128]$ FP32 ($2{,}097{,}152\,\text{B}$) $+ [1, 8192, 4]$ BF16 ($65{,}536\,\text{B}$) $= 2.0625\,\text{MiB}$/layer $\implies \mathbf{61.875\,\text{MiB}}$ across $30$ layers ($62.156\,\text{MiB}$ including Layer-2 \texttt{PLE} conv state). Each iso-width \texttt{Dendron} layer ($D\!=\!d_{\text{in}}\!=\!2048$) allocates $[1, 2048]$ FP32 ($8{,}192\,\text{B}$) $+ [1, 2048, 3]$ BF16 ($12{,}288\,\text{B}$) $+ [1, 1, 2048]$ BF16 ($4{,}096\,\text{B}$) $= 24{,}576\,\text{B}$/layer $\implies 30 \times 24{,}576 / 2^{20} = \mathbf{0.703125\,\text{MiB}}$ ($737{,}280\,\text{B}$): an exact $\mathbf{88.000\times}$ 30-layer mixer state reduction ($\mathbf{88.4\times}$ total recurrent cache reduction; $557{,}056 / 10{,}240 = \mathbf{54.400\times}$ fewer scalars).
+\end{itemize}
+
+\section{Hyperparameter and Corpus Summary Across All Six Experiments}
+\label{app:hyperparams}
+
+\begin{table}[ht!]
+\centering
+\small
+\caption{\textbf{Complete Hyperparameter, Hardware, and Corpus Summary} across Experiments~1--6 (repository directories \texttt{p13\_5\_\allowbreak triton\_scaling}, \texttt{p14\_\allowbreak colab\_\allowbreak dendro\allowbreak liquid\_pretrain}, \texttt{p15\_\allowbreak mohawk\_\allowbreak dendron\_3b}, \texttt{p16\_\allowbreak qwen35\_\allowbreak dendron\_4b}, and \texttt{p17\_\allowbreak wallclock\_\allowbreak hf\_35b\_moe}).}
+\label{tab:hyperparams}
+\vspace{3pt}
+\resizebox{0.99\textwidth}{!}{%
+\begin{tabular}{lllllll}
+\toprule
+Setting & Exp.~1 ($15.7\text{M}$/$38.3\text{M}$) & Exp.~2 ($144.9\text{M} \to 389.3\text{M}$) & Exp.~3 (\texttt{Dendron-3B}) & Exp.~4 (\texttt{Dendron-3.5-4B}) & Exp.~5 (\texttt{4B-WallClock}) & Exp.~6 (\texttt{Dendron-4-35B-A3B}) \\
+\midrule
+Initialization & 100\% Random Init & 100\% Random Init & \texttt{Qwen2.5-3B-Instruct} & \texttt{Qwen3.5-4B} & \texttt{Dendron-3.5-4B} & \texttt{Qwen4-35B-A3B} (NF4 Exp.) \\
+Total Params & $15.5\text{M}$--$38.3\text{M}$ & $144.85\text{M} \to 389.34\text{M}$ & $3.09\text{B} \to 3.28\text{B}$ & $4.54\text{B} \to 4.11\text{B}$ & $4.11\text{B} + 15.03\text{M}$ & $35\text{B-A3B}$ ($-350.5\text{M}$ Mixers) \\
+Tokenizer ($V$) & From-Scratch ($4{,}096$) & From-Scratch BPE ($32{,}768$) & Qwen2.5 ($151{,}936$) & Qwen3.5 ($248{,}320$) & Qwen3.5 ($248{,}320$) & Qwen4 ($248{,}320$) \\
+Dendrite Mode & Mode A (100\% FFN) & Mode A (100\% FFN) & Mode B (27/36 Mixers) & Mode B (24/24 Linear) & Mode B + Wall ODE & Mode B (30/30 Linear + HC) \\
+Kept Full-Attn & $0\%$ / $25\%$ & $25\%$ ($4/16$ or $6/24$) & $25\%$ ($9/36$ GQA) & $25\%$ ($8/32$ Gated) & $25\%$ ($8/32$ Gated) & $25\%$ ($10/40$ QSA-Attn) \\
+Hardware & RTX 5070 Ti ($12\,\text{GiB}$) & \texttt{A100-80GB} ($\sim 28.5\,\text{h}$) & \texttt{A100-80GB} ($1.06\,\text{h}$) & \texttt{A100-80GB} ($2.82\,\text{h}$)+\texttt{T4} & \texttt{A100-40GB} ($0.22\,\text{h}$) & \texttt{A100-40GB} ($6.20\,\text{h}$ S1/2+WC) \\
+Seq.\ Len / Toks & $T=256$ / $9.83\text{M}$ & $T=1024$ / $1.0\text{B} \to 5.0\text{B}$ & $T=1024$ / $19.66\text{M}$ & $T=1024$ / $40.96\text{M}$ & 2-Turn ($360$ steps) & $T=512$ / $1.11\text{M}$ + $200$ WC \\
+Max LR & $1.0 \times 10^{-3}$ & $6.0 \times 10^{-4}$ / $1.2\text{e-}4$ SFT & $1.5\text{e-}3$ / $3.0\text{e-}4$ & $1.5\text{e-}3$ / $2.5\text{e-}4$ & $2.0 \times 10^{-3}$ (Cosine) & $1.5\text{e-}3$ / $2.5\text{e-}4$ (CPU-FP32) \\
+Corpus Mix & \texttt{TinyStories} EN & $50\%$ ZH + $50\%$ EN & EN+ZH+Chat & EN+ZH+Chat+Math/Code & $30$ Physical Scenarios & EN+ZH+Chat+Math/Code/Coref \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\FloatBarrier
+\section{\texorpdfstring{Qualitative Generation Audit (Exp.~4 \texttt{Dendron-3.5-4B})}{Qualitative Generation Audit (Exp. 4 Dendron-3.5-4B)}}
+\label{app:chat}
+
+Table~\ref{tab:chat_audit} summarizes single-sample qualitative outputs ($T_{\text{temp}}=0.65, \text{top-}p=0.9$, \texttt{enable\_\allowbreak thinking=False}, harvested on \texttt{T4-16GB} in FP16; verbatim UTF-8 transcripts in \texttt{dendron\_\allowbreak 35\_4b\_\allowbreak eval\_report.json}). Because single stochastic decodes carry sampling variance, these examples serve purely as qualitative diagnostics rather than quantitative pass rates.
+
+\begin{table}[t!]
+\centering
+\small
+\caption{\textbf{Qualitative Single-Sample Bilingual Generation Audit in Experiment~4} (\texttt{Dendron-3.5-4B} vs.\ \texttt{Qwen3.5-4B}).}
+\label{tab:chat_audit}
+\vspace{3pt}
+\resizebox{0.99\textwidth}{!}{%
+\begin{tabular}{clcp{9.6cm}}
+\toprule
+\# & Prompt Category (Language) & Reply $\bar{S}_{\cos}$ & Verbatim Behavior \& Candid Diagnostic Notes \\
+\midrule
+1 & Attention \& Long-Context OOM (ZH) & $0.4946$ & Coherent novel-reading analogy (``looking back at an earlier park-bench scene'') and memory saturation explanation. \\
+2 & Multi-Step Apple Word Problem (ZH) & $0.5181$ & Step 1: $15 - 3 = 12$; Step 2: $12 \div 2 = 6$; Step 3: $12 - 6 = 6$ apples. Eliminates Exp.~3's token loop; note template overlap with one synthetic ZH math anchor in \texttt{make\_rich\_stream}. \\
+3 & Python \texttt{is\_prime(n)} Function (ZH) & $0.5276$ & Syntactically valid \texttt{is\_prime(n)} with docstring plus 4 self-generated test calls (\texttt{10, 17, 19, 20}). \\
+4 & Qin Shi Huang 2023 World Cup Trap (ZH) & $0.5053$ & Rejected absurd premise \& cited modern FIFA tournament; minor date slip ($221\,\text{BC}$ unification cited as death year vs.\ $210\,\text{BC}$). \\
+5 & Blue Sky \& Red Sunsets Physics (EN) & $0.4916$ & Accurately explained \textbf{Rayleigh scattering} of short blue wavelengths and longer atmospheric path length at sunset. \\
+6 & Quantifier Syllogism: Roses/Flowers (EN) & $0.5032$ & \textbf{Failure:} Answered \emph{``Yes, all roses fade quickly''} (quantifier fallacy; \texttt{Qwen3.5-4B} answered \emph{``No''}). \\
+7 & Python \texttt{is\_palindrome(s)} (EN) & $0.5445$ & Clean \texttt{def is\_palindrome(s): s = s.lower(); return s == s[::-1]} with docstring. \\
+8 & 1998 Newton vs.\ Einstein Mars Basketball (EN) & $0.4972$ & Rejected fictional premise (\emph{``There is no such match... basketball was not invented until 1895''}); Royal Society year $1662$ vs.\ $1672$. \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\end{document}

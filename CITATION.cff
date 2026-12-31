@@ -1,0 +1,12 @@
+cff-version: 1.2.0
+message: "If you use Dendron, please cite it using the metadata below."
+title: "Dendron: Diagonal Continuous-Time Liquid Sequence Mixers, Wall-Clock Physical Time Grounding, and Scale-Normalized Active Dendritic Predictive Coding"
+authors:
+  - alias: "Huan"
+    name: "Huan"
+version: 2.0.0
+doi: 10.5281/zenodo.25827620
+date-released: 2026-12-31
+license: Apache-2.0
+repository-code: "https://github.com/hkhvk70-dot/dendron"
+url: "https://huggingface.co/Huan111111/Dendron"
