@@ -290,10 +290,11 @@ def generate_or_load_v4_dataset(cache_path: Path, teacher, tok, dcd, dev: torch.
 def main() -> None:
     ap = argparse.ArgumentParser(description="Dendron-4-35B-A3B Stage B (v4.0 OpenChar) + Eval + Stage C (WallClock)")
     ap.add_argument("--doc_steps", type=int, default=30)
-    ap.add_argument("--sft_steps", type=int, default=100)
-    ap.add_argument("--dpo_steps", type=int, default=180)
+    ap.add_argument("--sft_steps", type=int, default=80)
+    ap.add_argument("--dpo_steps", type=int, default=110)
     ap.add_argument("--wc_steps", type=int, default=350)
-    ap.add_argument("--eval_n", type=int, default=150)
+    ap.add_argument("--eval_n", type=int, default=100)
+    ap.add_argument("--skip_pre_eval", action="store_true")
     args = ap.parse_args()
 
     t0 = time.perf_counter()
@@ -338,6 +339,11 @@ def main() -> None:
     print(f"[Loaded Base] {src_ckpt.name} | meta={meta_in}", flush=True)
 
     tt, st = q4.get_text_backbone(teacher), q4.get_text_backbone(stu)
+
+    # 0. Apples-to-apples PRE-OPENCHAR benchmark snapshot of the Stage-A polished checkpoint
+    bench_pre_char = {}
+    if not args.skip_pre_eval:
+        bench_pre_char = sa.run_benchmark_snapshot(teacher, stu, tidx, tok, dev, q4, args.eval_n, "PRE-OPENCHAR-STAGE-A")
 
     # 1. Generate/load clean v4.0 Open Character Training dataset directly from frozen Qwen4 Teacher
     char_cache = WDIR / "openchar_v4_clean_cache.json"
@@ -654,6 +660,7 @@ def main() -> None:
             "zero_prompt_slop_qwen4": qwen_slop,
             "zero_prompt_slop_dendron_v4": dendron_slop,
         },
+        "pre_char_stage_a_benchmarks": bench_pre_char,
         "post_char_benchmarks": bench_post_char,
         "zero_prompt_18_side_by_side": side_by_side,
         "zero_prompt_pressure_drift": pressure_log,
