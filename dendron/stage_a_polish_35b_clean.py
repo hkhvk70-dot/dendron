@@ -854,11 +854,16 @@ def main() -> None:
             else:
                 urllib.request.urlretrieve(f"https://raw.githubusercontent.com/hkhvk70-dot/dendron/main/dendron/{fname}", dst)
 
-    try:
-        from transformers import AutoConfig, Qwen4MoeForCausalLM
-        _ = AutoConfig.from_pretrained("Qwen/Qwen4-35B-A3B")
-    except Exception:
-        subprocess.check_call([sys.executable, "-m", "pip", "install", "-q", "-U", "transformers", "datasets", "accelerate", "safetensors"])
+    check_cmd = [sys.executable, "-c", "from transformers import AutoConfig, Qwen4MoeForCausalLM; AutoConfig.from_pretrained('Qwen/Qwen4-35B-A3B')"]
+    if subprocess.call(check_cmd) != 0:
+        print("[Preflight] Upgrading transformers/datasets/accelerate/safetensors before importing...", flush=True)
+        subprocess.call([sys.executable, "-m", "pip", "install", "-q", "-U", "transformers", "datasets", "accelerate", "safetensors"])
+        if subprocess.call(check_cmd) != 0:
+            print("[Preflight] Installing transformers main from GitHub for Qwen4MoeForCausalLM...", flush=True)
+            subprocess.check_call([sys.executable, "-m", "pip", "install", "-q", "git+https://github.com/huggingface/transformers.git"])
+            if subprocess.call(check_cmd) != 0:
+                raise RuntimeError("Qwen4MoeForCausalLM still unavailable after installing transformers main!")
+    print("[Preflight] Qwen4MoeForCausalLM verified OK!", flush=True)
 
     sys.path.insert(0, "/content")
     import p17_task3_qwen4_35b_a3b as q4
