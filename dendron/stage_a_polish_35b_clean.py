@@ -119,6 +119,7 @@ class LeanCPUMasterAdamW:
             return gn
         self.t += 1
         bc1, bc2 = 1.0 - self.b1 ** self.t, 1.0 - self.b2 ** self.t
+        step_size, inv_sqrt_bc2 = self.lr / bc1, 1.0 / math.sqrt(bc2)
         for i, g in enumerate(self.gpu_params):
             if g.grad is None:
                 continue
@@ -131,7 +132,7 @@ class LeanCPUMasterAdamW:
             vi = self.v[i].float().mul_(self.b2).addcmul_(gr, gr, value=1.0 - self.b2)
             self.m[i].copy_(mi.to(torch.bfloat16))
             self.v[i].copy_(vi.to(torch.bfloat16))
-            w.addcdiv_(mi / bc1, (vi / bc2).sqrt().add_(self.eps), value=-self.lr)
+            w.addcdiv_(mi, vi.sqrt_().mul_(inv_sqrt_bc2).add_(self.eps), value=-step_size)
             g.copy_(w.to(dtype=g.dtype))
             del gr, mi, vi
         torch.cuda.synchronize()
@@ -855,6 +856,7 @@ def main() -> None:
     ap.add_argument("--max_lr", type=float, default=1.0e-4)
     ap.add_argument("--eval_n", type=int, default=150, help="Final eval items per benchmark")
     ap.add_argument("--mid_eval_n", type=int, default=60, help="Quick mid-run eval items at 50% progress")
+    ap.add_argument("--save_every", type=int, default=50, help="Save Drive checkpoint every N steps")
     args = ap.parse_args()
 
     t0 = time.perf_counter()
@@ -870,8 +872,7 @@ def main() -> None:
     use_bf16_ple = ram_gib >= 115.0
     mb_eff, ga_eff = args.mb, args.ga
     if vram_gib < 45.0 and args.seq_len >= 768 and mb_eff >= 2:
-        # Auto-rebalance microbatch 2x6 -> 1x12 on 40GB A100: identical 9,216 tok/step & seq=768,
-        # while dropping peak VRAM from 37.2 GiB down to ~31 GiB (eliminates allocator thrashing & OOM!)
+        # Only rebalance when seq_len >= 768 on 40GB A100; at seq_len=512, mb=3..4 fits safely at ~35GiB for 3x grouped_mm speed!
         ga_eff = mb_eff * ga_eff
         mb_eff = 1
     toks_per_step = mb_eff * ga_eff * args.seq_len
@@ -977,6 +978,7 @@ def main() -> None:
 
     # Pre-warm dataset streams BEFORE timing steady-state GPU tok/s!
     print("[Pre-warming clean dataset streams...]", flush=True)
+    lm_chunk = max(16, 64 // max(mb_eff, 1))
     first_step_batches = [[next(stream) for _ in range(mb_eff)] for _ in range(ga_eff)]
     torch.cuda.reset_peak_memory_stats(dev)
     t_train = time.perf_counter()
@@ -984,7 +986,9 @@ def main() -> None:
     last_log: Dict = {}
     mid_eval: Dict = {}
 
-    for s in range(1, total_steps + 1):
+    s = 1
+    cum_toks = prior_toks
+    while s <= total_steps:
         if s <= warmup:
             lr_now = args.max_lr * (s / warmup)
         else:
@@ -993,31 +997,61 @@ def main() -> None:
         opt.set_lr(lr_now)
         opt.zero_grad()
         kla = cea = cpa = 0.0
-        for g_i in range(ga_eff):
-            rows = first_step_batches[g_i] if s == 1 else [next(stream) for _ in range(mb_eff)]
-            x = torch.tensor([r[:-1] for r in rows], dtype=torch.long, device=dev)
-            y = torch.tensor([r[1:] for r in rows], dtype=torch.long, device=dev)
-            stu.train()
-            q4.reset_caches(stu, tidx)
-            with torch.no_grad(), torch.amp.autocast("cuda", dtype=torch.bfloat16):
-                th = tt(input_ids=x, use_cache=False).last_hidden_state
-            with torch.amp.autocast("cuda", dtype=torch.bfloat16):
-                sh = st(input_ids=x, use_cache=False).last_hidden_state
-                pl_m, cs_m = q4.collect_tel(stu, tidx)
-            kl_t, ce_t = chunked_distill_backward(teacher.lm_head, stu.lm_head, th, sh, y, pl_m, ga_eff, kl_w=0.75, ce_w=0.25)
-            kla += kl_t / ga_eff
-            cea += ce_t / ga_eff
-            cpa += float(cs_m.mean().item() if cs_m is not None else 0.0) / ga_eff
-            del th, sh, pl_m, cs_m
+        try:
+            for g_i in range(ga_eff):
+                rows = first_step_batches[g_i] if (s == 1 and g_i < len(first_step_batches)) else [next(stream) for _ in range(mb_eff)]
+                x = torch.tensor([r[:-1] for r in rows], dtype=torch.long, device=dev)
+                y = torch.tensor([r[1:] for r in rows], dtype=torch.long, device=dev)
+                stu.train()
+                q4.reset_caches(stu, tidx)
+                with torch.no_grad(), torch.amp.autocast("cuda", dtype=torch.bfloat16):
+                    th = tt(input_ids=x, use_cache=False).last_hidden_state
+                with torch.amp.autocast("cuda", dtype=torch.bfloat16):
+                    sh = st(input_ids=x, use_cache=False).last_hidden_state
+                    pl_m, cs_m = q4.collect_tel(stu, tidx)
+                kl_t, ce_t = chunked_distill_backward(
+                    teacher.lm_head, stu.lm_head, th, sh, y, pl_m, ga_eff, kl_w=0.75, ce_w=0.25, chunk_size=lm_chunk
+                )
+                kla += kl_t / ga_eff
+                cea += ce_t / ga_eff
+                cpa += float(cs_m.mean().item() if cs_m is not None else 0.0) / ga_eff
+                del th, sh, pl_m, cs_m
+        except torch.cuda.OutOfMemoryError:
+            if mb_eff <= 1:
+                raise
+            opt.zero_grad()
+            gc.collect()
+            torch.cuda.empty_cache()
+            new_mb = mb_eff - 1
+            new_ga = max(1, (mb_eff * ga_eff + new_mb - 1) // new_mb)
+            print(f"  [Auto-VRAM-Guard OOM @ step {s}] Safely stepping down mb={mb_eff}->mb={new_mb}, ga={ga_eff}->ga={new_ga}!", flush=True)
+            mb_eff, ga_eff = new_mb, new_ga
+            lm_chunk = max(16, 64 // max(mb_eff, 1))
+            toks_per_step = mb_eff * ga_eff * args.seq_len
+            first_step_batches = []
+            torch.cuda.reset_peak_memory_stats(dev)
+            t_train = time.perf_counter()
+            continue
+
         if s == 1:
             first_step_batches = []
+            vg1 = torch.cuda.max_memory_allocated(dev) / (1024**3)
+            if vram_gib < 45.0 and vg1 > 36.6 and mb_eff > 2:
+                print(f"  [Auto-VRAM-Guard Peak={vg1:.2f}GiB > 36.6GiB] Stepping down mb={mb_eff}->{mb_eff-1} for 100% overnight safety!", flush=True)
+                mb_eff -= 1
+                ga_eff = max(1, (toks_per_step // args.seq_len + mb_eff - 1) // mb_eff)
+                lm_chunk = max(16, 64 // max(mb_eff, 1))
+                toks_per_step = mb_eff * ga_eff * args.seq_len
+                total_steps = max(s, s + (max(0, rem_tokens - (cum_toks - prior_toks)) + toks_per_step - 1) // toks_per_step)
+                torch.cuda.empty_cache()
+                torch.cuda.reset_peak_memory_stats(dev)
         gn = opt.step(1.0)
         cum_step = prior_step + s
-        cum_toks = prior_toks + s * toks_per_step
+        cum_toks += toks_per_step
 
         if s == 1 or s % 10 == 0 or s == total_steps:
             el = time.perf_counter() - t_train
-            tps = (s * toks_per_step) / max(el, 1e-3)
+            tps = (cum_toks - prior_toks) / max(el, 1e-3)
             eta_min = ((total_steps - s) * toks_per_step) / max(tps, 1.0) / 60.0
             vg = torch.cuda.max_memory_allocated(dev) / (1024**3)
             last_log = {
@@ -1035,12 +1069,12 @@ def main() -> None:
                 "el": round(el, 1),
             }
             print(
-                f"  [Polish {s:4d}/{total_steps} | {cum_toks/1e6:5.2f}M tok] "
+                f"  [Polish {s:4d}/{total_steps} | {cum_toks/1e6:5.2f}M tok | mb={mb_eff}x{ga_eff}] "
                 f"KL={kla:.4f} | CE={cea:.4f} (PPL={last_log['ppl']:.2f}) | {tps:.0f} tok/s | VRAM={vg:.1f}G | ETA={eta_min:.0f}m",
                 flush=True,
             )
 
-        if s % 100 == 0 or s == total_steps:
+        if s % args.save_every == 0 or s == total_steps:
             gc.collect()
             torch.cuda.empty_cache()
             q4.save_delta(ckpt_v2, stu, tidx, last_log)
@@ -1049,6 +1083,7 @@ def main() -> None:
 
         if s == mid_step and args.mid_eval_n > 0:
             mid_eval = run_benchmark_snapshot(teacher, stu, tidx, tok, dev, q4, args.mid_eval_n, f"MIDPOINT ({cum_toks/1e6:.2f}M tok)")
+        s += 1
 
     del opt
     gc.collect()
