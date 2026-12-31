@@ -868,14 +868,20 @@ def main() -> None:
     use_fp8 = vram_gib >= 68.0
     use_gpu_opt = vram_gib >= 68.0
     use_bf16_ple = ram_gib >= 115.0
-    toks_per_step = args.mb * args.ga * args.seq_len
+    mb_eff, ga_eff = args.mb, args.ga
+    if vram_gib < 45.0 and args.seq_len >= 768 and mb_eff >= 2:
+        # Auto-rebalance microbatch 2x6 -> 1x12 on 40GB A100: identical 9,216 tok/step & seq=768,
+        # while dropping peak VRAM from 37.2 GiB down to ~31 GiB (eliminates allocator thrashing & OOM!)
+        ga_eff = mb_eff * ga_eff
+        mb_eff = 1
+    toks_per_step = mb_eff * ga_eff * args.seq_len
     total_steps = max(1, (args.target_tokens + toks_per_step - 1) // toks_per_step)
     mid_step = total_steps // 2
 
     print(
         f"[Stage-A Pure 35B Base Polisher] GPU={gpu_name} ({vram_gib:.1f} GiB) | HostRAM={ram_gib:.1f} GiB\n"
         f"  Engines: {'FP8' if use_fp8 else 'NF4'}-_grouped_mm={_supports_grouped_mm(dev)} | PLE={'BF16' if use_bf16_ple else 'INT8'} | AdamW={'GPU' if use_gpu_opt else 'CPU'}\n"
-        f"  Schedule: seq={args.seq_len}, mb={args.mb}, ga={args.ga} ({toks_per_step:,} tok/step) x {total_steps} steps = {total_steps*toks_per_step/1e6:.2f}M clean toks\n"
+        f"  Schedule: seq={args.seq_len}, mb={mb_eff}, ga={ga_eff} ({toks_per_step:,} tok/step) x {total_steps} steps = {total_steps*toks_per_step/1e6:.2f}M clean toks\n"
         f"  Corpus: 38% Deep ZH + 26% EN Edu + 18% Math/Logic + 18% Clean Code (ZERO Douban/Tencent/UltraChat/Alpaca!)",
         flush=True,
     )
@@ -898,6 +904,15 @@ def main() -> None:
             else:
                 urllib.request.urlretrieve(f"https://raw.githubusercontent.com/hkhvk70-dot/dendron/main/dendron/{fname}", dst)
 
+    # Install pure-Triton flash-linear-attention (--no-deps so torch/transformers stay untouched!)
+    # This switches frozen Qwen4 Teacher's 30 Gated DeltaNet layers from 768-step Python loop -> fused Triton kernel!
+    fla_check = [sys.executable, "-c", "from fla.ops.gated_delta_rule import chunk_gated_delta_rule; print('FLA_TRITON_OK')"]
+    if subprocess.call(fla_check) != 0:
+        print("[Preflight] Installing pure-Triton flash-linear-attention (--no-deps) for 5x Teacher DeltaNet speedup...", flush=True)
+        subprocess.call([sys.executable, "-m", "pip", "install", "-q", "einops", "ninja"])
+        subprocess.call([sys.executable, "-m", "pip", "install", "-q", "--no-deps", "git+https://github.com/fla-org/flash-linear-attention.git"])
+        subprocess.call(fla_check)
+
     check_cmd = [sys.executable, "-c", "from transformers import AutoConfig, Qwen4MoeForCausalLM; AutoConfig.from_pretrained('Qwen/Qwen4-35B-A3B')"]
     if subprocess.call(check_cmd) != 0:
         print("[Preflight] Upgrading transformers/datasets/accelerate/safetensors before importing...", flush=True)
@@ -907,6 +922,10 @@ def main() -> None:
             subprocess.check_call([sys.executable, "-m", "pip", "install", "-q", "git+https://github.com/huggingface/transformers.git"])
             if subprocess.call(check_cmd) != 0:
                 raise RuntimeError("Qwen4MoeForCausalLM still unavailable after installing transformers main!")
+    subprocess.call([
+        sys.executable, "-c",
+        "from transformers.utils import is_flash_linear_attention_available; print('[Preflight] transformers sees FLA =', is_flash_linear_attention_available())",
+    ])
     print("[Preflight] Qwen4MoeForCausalLM verified OK!", flush=True)
 
     sys.path.insert(0, "/content")
@@ -925,7 +944,11 @@ def main() -> None:
     prev_meta = q4.load_delta(resume_path, stu, tidx) if resume_path is not None else {}
     prior_toks = int(prev_meta.get("total_distill_tokens", 1_105_920))
     prior_step = int(prev_meta.get("step", 115))
-    print(f"[Resumed Cleanly] source={resume_path.name if resume_path else 'SCRATCH'} | prior_step={prior_step} | prior_toks={prior_toks:,}", flush=True)
+    already_polished = max(0, prior_toks - 1_105_920)
+    rem_tokens = max(toks_per_step, args.target_tokens - already_polished)
+    total_steps = max(1, (rem_tokens + toks_per_step - 1) // toks_per_step)
+    mid_step = total_steps // 2
+    print(f"[Resumed Cleanly] source={resume_path.name if resume_path else 'SCRATCH'} | prior_step={prior_step} | prior_toks={prior_toks:,} | remaining_steps={total_steps}", flush=True)
 
     tt, st = q4.get_text_backbone(teacher), q4.get_text_backbone(stu)
     if hasattr(st, "gradient_checkpointing_enable"):
@@ -954,7 +977,7 @@ def main() -> None:
 
     # Pre-warm dataset streams BEFORE timing steady-state GPU tok/s!
     print("[Pre-warming clean dataset streams...]", flush=True)
-    first_step_batches = [[next(stream) for _ in range(args.mb)] for _ in range(args.ga)]
+    first_step_batches = [[next(stream) for _ in range(mb_eff)] for _ in range(ga_eff)]
     torch.cuda.reset_peak_memory_stats(dev)
     t_train = time.perf_counter()
     warmup = min(40, max(10, total_steps // 20))
@@ -970,8 +993,8 @@ def main() -> None:
         opt.set_lr(lr_now)
         opt.zero_grad()
         kla = cea = cpa = 0.0
-        for g_i in range(args.ga):
-            rows = first_step_batches[g_i] if s == 1 else [next(stream) for _ in range(args.mb)]
+        for g_i in range(ga_eff):
+            rows = first_step_batches[g_i] if s == 1 else [next(stream) for _ in range(mb_eff)]
             x = torch.tensor([r[:-1] for r in rows], dtype=torch.long, device=dev)
             y = torch.tensor([r[1:] for r in rows], dtype=torch.long, device=dev)
             stu.train()
@@ -981,11 +1004,13 @@ def main() -> None:
             with torch.amp.autocast("cuda", dtype=torch.bfloat16):
                 sh = st(input_ids=x, use_cache=False).last_hidden_state
                 pl_m, cs_m = q4.collect_tel(stu, tidx)
-            kl_t, ce_t = chunked_distill_backward(teacher.lm_head, stu.lm_head, th, sh, y, pl_m, args.ga, kl_w=0.75, ce_w=0.25)
-            kla += kl_t / args.ga
-            cea += ce_t / args.ga
-            cpa += float(cs_m.mean().item() if cs_m is not None else 0.0) / args.ga
+            kl_t, ce_t = chunked_distill_backward(teacher.lm_head, stu.lm_head, th, sh, y, pl_m, ga_eff, kl_w=0.75, ce_w=0.25)
+            kla += kl_t / ga_eff
+            cea += ce_t / ga_eff
+            cpa += float(cs_m.mean().item() if cs_m is not None else 0.0) / ga_eff
             del th, sh, pl_m, cs_m
+        if s == 1:
+            first_step_batches = []
         gn = opt.step(1.0)
         cum_step = prior_step + s
         cum_toks = prior_toks + s * toks_per_step
@@ -1016,7 +1041,11 @@ def main() -> None:
             )
 
         if s % 100 == 0 or s == total_steps:
+            gc.collect()
+            torch.cuda.empty_cache()
             q4.save_delta(ckpt_v2, stu, tidx, last_log)
+            gc.collect()
+            torch.cuda.empty_cache()
 
         if s == mid_step and args.mid_eval_n > 0:
             mid_eval = run_benchmark_snapshot(teacher, stu, tidx, tok, dev, q4, args.mid_eval_n, f"MIDPOINT ({cum_toks/1e6:.2f}M tok)")
