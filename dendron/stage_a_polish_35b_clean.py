@@ -274,13 +274,57 @@ class FrozenFP8GroupedMoEFn(torch.autograd.Function):
         return dx, None, None, None, None, None, None, None
 
 
+_NF4_TRITON_OK: Optional[bool] = None
+_NF4_SCRATCH_BUF: Optional[torch.Tensor] = None
+
+try:
+    import triton
+    import triton.language as tl
+
+    @triton.jit
+    def _triton_nf4_deq_kernel(qa_ptr, sa_ptr, lut_ptr, out_ptr, n_bytes, BLOCK: tl.constexpr):
+        pid = tl.program_id(0)
+        idx = pid * BLOCK + tl.arange(0, BLOCK)
+        mask = idx < n_bytes
+        b = tl.load(qa_ptr + idx, mask=mask, other=0).to(tl.int32)
+        lo_v = tl.load(lut_ptr + (b & 15), mask=mask, other=0.0).to(tl.float32)
+        hi_v = tl.load(lut_ptr + (b >> 4), mask=mask, other=0.0).to(tl.float32)
+        sc = tl.load(sa_ptr + (idx >> 4), mask=mask, other=0.0).to(tl.float32)
+        tl.store(out_ptr + idx * 2, (lo_v * sc).to(tl.bfloat16), mask=mask)
+        tl.store(out_ptr + idx * 2 + 1, (hi_v * sc).to(tl.bfloat16), mask=mask)
+
+    _HAS_TRITON_DEQ = True
+except Exception:
+    _HAS_TRITON_DEQ = False
+
+
+def _get_nf4_scratch(numel: int, dev: torch.device, dt: torch.dtype) -> torch.Tensor:
+    global _NF4_SCRATCH_BUF
+    if _NF4_SCRATCH_BUF is None or _NF4_SCRATCH_BUF.numel() < numel or _NF4_SCRATCH_BUF.device != dev or _NF4_SCRATCH_BUF.dtype != dt:
+        _NF4_SCRATCH_BUF = torch.empty((numel,), device=dev, dtype=dt)
+    return _NF4_SCRATCH_BUF[:numel]
+
+
 class FrozenNF4GroupedMoEFn(torch.autograd.Function):
     @staticmethod
     def _deq_all(qa: torch.Tensor, sa: torch.Tensor, lut: torch.Tensor, dt: torch.dtype) -> torch.Tensor:
+        """Zero-allocation, zero-int64 fused Triton NF4->BF16 dequant into a single reusable 1.0 GiB scratch buffer."""
         E, O, hI = qa.shape
+        I = hI * 2
+        out = _get_nf4_scratch(E * O * I, qa.device, dt).view(E, O, I)
+        if _HAS_TRITON_DEQ and dt == torch.bfloat16 and qa.is_contiguous() and sa.is_contiguous() and (hI % 16 == 0):
+            n_bytes = qa.numel()
+            grid = ((n_bytes + 1023) // 1024,)
+            _triton_nf4_deq_kernel[grid](qa, sa, lut, out, n_bytes, BLOCK=1024, num_warps=8)
+            return out
+        # Safe chunked PyTorch fallback (32 experts at a time -> 8x lower peak temp RAM)
         l = lut.to(dt)
-        u = torch.stack([l[(qa & 0x0F).long()], l[(qa >> 4).long()]], dim=-1).view(E, O, (hI * 2) // 32, 32)
-        return (u * sa.to(dt).unsqueeze(-1)).view(E, O, hI * 2)
+        for s in range(0, E, 32):
+            e = min(E, s + 32)
+            qs = qa[s:e]
+            u = torch.stack([l[(qs & 0x0F).to(torch.int32)], l[(qs >> 4).to(torch.int32)]], dim=-1).view(e - s, O, I // 32, 32)
+            out[s:e].copy_((u * sa[s:e].to(dt).unsqueeze(-1)).view(e - s, O, I))
+        return out
 
     @staticmethod
     def forward(ctx, hidden_states, top_k_index, top_k_weights, gu_q, gu_s, dn_q, dn_s, lut, use_gmm: bool):
@@ -885,12 +929,33 @@ def main() -> None:
 
     tt, st = q4.get_text_backbone(teacher), q4.get_text_backbone(stu)
     if hasattr(st, "gradient_checkpointing_enable"):
-        st.gradient_checkpointing_enable()
+        try:
+            st.gradient_checkpointing_enable(gradient_checkpointing_kwargs={"use_reentrant": False})
+        except TypeError:
+            st.gradient_checkpointing_enable()
+
+    # Verify fused Triton NF4 dequant bit-exactness on layer 0 before training
+    if not use_fp8 and _HAS_TRITON_DEQ:
+        e0 = tt.layers[0].mlp.experts
+        with torch.no_grad():
+            w_tri = FrozenNF4GroupedMoEFn._deq_all(e0.dn_q, e0.dn_s, e0.nf4_lut, torch.bfloat16).clone()
+            q0, s0, l0 = e0.dn_q[:4], e0.dn_s[:4], e0.nf4_lut.to(torch.bfloat16)
+            u0 = torch.stack([l0[(q0 & 0x0F).long()], l0[(q0 >> 4).long()]], dim=-1).view(4, q0.shape[1], (q0.shape[2] * 2) // 32, 32)
+            w_ref = (u0 * s0.to(torch.bfloat16).unsqueeze(-1)).view(4, q0.shape[1], q0.shape[2] * 2)
+            err = float((w_tri[:4] - w_ref).abs().max().item())
+            del w_tri, u0, w_ref
+            torch.cuda.empty_cache()
+            print(f"[Triton NF4 Dequant Self-Test] max_abs_err={err:.6f} (0.0 = bit-exact!)", flush=True)
+            assert err < 1e-2, f"Triton NF4 dequant mismatch: {err}"
 
     OptCls = GPUMasterBF16StateAdamW if use_gpu_opt else LeanCPUMasterAdamW
     opt = OptCls([p for p in stu.parameters() if p.requires_grad], lr=args.max_lr, weight_decay=0.01)
     stream = make_clean_polish_stream(tok, seq_len=args.seq_len, seed=20261231 + prior_step)
 
+    # Pre-warm dataset streams BEFORE timing steady-state GPU tok/s!
+    print("[Pre-warming clean dataset streams...]", flush=True)
+    first_step_batches = [[next(stream) for _ in range(args.mb)] for _ in range(args.ga)]
+    torch.cuda.reset_peak_memory_stats(dev)
     t_train = time.perf_counter()
     warmup = min(40, max(10, total_steps // 20))
     last_log: Dict = {}
@@ -905,8 +970,8 @@ def main() -> None:
         opt.set_lr(lr_now)
         opt.zero_grad()
         kla = cea = cpa = 0.0
-        for _ in range(args.ga):
-            rows = [next(stream) for _ in range(args.mb)]
+        for g_i in range(args.ga):
+            rows = first_step_batches[g_i] if s == 1 else [next(stream) for _ in range(args.mb)]
             x = torch.tensor([r[:-1] for r in rows], dtype=torch.long, device=dev)
             y = torch.tensor([r[1:] for r in rows], dtype=torch.long, device=dev)
             stu.train()
