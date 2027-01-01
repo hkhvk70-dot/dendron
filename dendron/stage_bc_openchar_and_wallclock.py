@@ -543,6 +543,20 @@ def main() -> None:
         pressure_log.append({"user": tq, "dendron_v4_bare": ans})
         print(f"  [Pressure T{len(pressure_log)}] {ans[:72]}...", flush=True)
 
+    # Save Stage D audit immediately to Drive before freeing Teacher & entering Stage C!
+    stage_d_snap = {
+        "base_checkpoint": str(src_ckpt.name),
+        "base_meta": meta_in,
+        "pre_char_stage_a_benchmarks": bench_pre_char,
+        "post_char_benchmarks": bench_post_char,
+        "zero_prompt_slop_qwen4": qwen_slop,
+        "zero_prompt_slop_dendron_v4": dendron_slop,
+        "zero_prompt_18_side_by_side": side_by_side,
+        "zero_prompt_pressure_drift": pressure_log,
+    }
+    (WDIR / "stage_d_openchar_v4_audit.json").write_text(json.dumps(stage_d_snap, ensure_ascii=False, indent=2), encoding="utf-8")
+    print(f"[Saved Stage D Audit Snapshot] stage_d_openchar_v4_audit.json (Slop Q={qwen_slop} -> D={dendron_slop})", flush=True)
+
     # Free Teacher mixers before Stage C Wall-Clock
     for i in tidx:
         tt.layers[i].linear_attn = None
