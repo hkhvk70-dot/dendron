@@ -788,10 +788,11 @@ def run_benchmark_snapshot(teacher, stu, tidx, tok, dev, q4_mod, eval_n: int, ta
 
     def _load_ceval(subs):
         out = []
+        per_sub = max(10, eval_n // 4)
         for sub in subs:
             try:
                 ds = load_dataset("ceval/ceval-exam", sub, split="val")
-                for r in ds.select(range(min(25, len(ds)))):
+                for r in ds.select(range(min(per_sub, len(ds)))):
                     out.append((f"问题：{r['question']}\n答案：", [str(r["A"]), str(r["B"]), str(r["C"]), str(r["D"])], ["A", "B", "C", "D"].index(r["answer"].strip())))
             except Exception as e:
                 print(f"  [C-Eval skip {sub}: {e}]", flush=True)
