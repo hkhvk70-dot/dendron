@@ -295,6 +295,7 @@ def main() -> None:
     ap.add_argument("--wc_steps", type=int, default=350)
     ap.add_argument("--eval_n", type=int, default=100)
     ap.add_argument("--skip_pre_eval", action="store_true")
+    ap.add_argument("--no_keepalive", action="store_true", help="Exit cleanly after completion so next stage can chain")
     args = ap.parse_args()
 
     t0 = time.perf_counter()
@@ -703,10 +704,11 @@ if __name__ == "__main__":
     except Exception:
         traceback.print_exc()
     finally:
-        print("[ENTERING PERMANENT A100 KEEPALIVE LOOP]", flush=True)
-        a = torch.randn((512, 512), device="cuda", dtype=torch.bfloat16)
-        while True:
-            _ = torch.mm(a, a)
-            torch.cuda.synchronize()
-            print(f"[PERMANENT_KEEPALIVE] A100 warm @ UTC {datetime.datetime.now(datetime.timezone.utc).strftime('%H:%M:%S')}", flush=True)
-            time.sleep(240)
+        if "--no_keepalive" not in sys.argv:
+            print("[ENTERING PERMANENT KEEPALIVE LOOP]", flush=True)
+            a = torch.randn((512, 512), device="cuda", dtype=torch.bfloat16)
+            while True:
+                _ = torch.mm(a, a)
+                torch.cuda.synchronize()
+                print(f"[PERMANENT_KEEPALIVE] GPU warm @ UTC {datetime.datetime.now(datetime.timezone.utc).strftime('%H:%M:%S')}", flush=True)
+                time.sleep(240)
