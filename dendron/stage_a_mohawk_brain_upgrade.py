@@ -286,7 +286,7 @@ def main() -> None:
                 y_det = y_tgt.detach()
                 with torch.enable_grad(), torch.amp.autocast("cuda", dtype=torch.bfloat16):
                     stu_mixer.train()
-                    y_stu, pred_loss, _ = stu_mixer.forward_core(x_det, scache=None)
+                    y_stu, _cs, pred_loss = stu_mixer.forward_core(x_det, scache=None)
                     yf_s = y_stu.float()
                     yf_t = y_det.float()
                     diff_sq = (yf_s - yf_t).pow(2).sum(dim=-1).mean()
@@ -294,11 +294,12 @@ def main() -> None:
                     rel_l2 = diff_sq / tgt_sq
                     cos_sim = F.cosine_similarity(yf_s, yf_t, dim=-1).mean()
                     cos_loss = 1.0 - cos_sim
-                    loss = (0.50 * rel_l2 + 0.50 * cos_loss + 0.02 * pred_loss) / float(hook_state["ga"])
+                    pl_scalar = pred_loss.float().mean()
+                    loss = (0.50 * rel_l2 + 0.50 * cos_loss + 0.02 * pl_scalar) / float(hook_state["ga"])
                     loss.backward()
                 hook_state["rel_sum"] += float(rel_l2.item())
                 hook_state["cos_sum"] += float(cos_sim.item())
-                hook_state["pred_sum"] += float(pred_loss.item())
+                hook_state["pred_sum"] += float(pl_scalar.item())
                 hook_state["n_layers"] += 1
                 del x_det, y_det, y_stu, yf_s, yf_t, loss
 
