@@ -371,7 +371,7 @@ def main() -> None:
                         f"gn={gn:.2f} | {tps:6.0f} tok/s | VRAM={vg:.1f}G | ETA={eta_m:.1f}m",
                         flush=True,
                     )
-                if s1 % 100 == 0 or p1_done_now:
+                if s1 % 25 == 0 or p1_done_now:
                     q4.save_delta(
                         ckpt_out, stu, tidx,
                         {
@@ -485,7 +485,7 @@ def main() -> None:
                         f"gn={gn:.2f} | {tps:5.0f} tok/s | VRAM={vg:.1f}G | ETA={eta_m:.1f}m",
                         flush=True,
                     )
-                if s2 % 50 == 0 or p2_done_now:
+                if s2 % 20 == 0 or p2_done_now:
                     q4.save_delta(
                         ckpt_out, stu, tidx,
                         {
