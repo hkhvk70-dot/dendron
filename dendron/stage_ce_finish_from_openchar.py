@@ -87,6 +87,16 @@ def main() -> None:
 
     LAB_DIR = Path("/content/drive/MyDrive/DendroLiquid_Lab")
     WDIR = LAB_DIR / "run_35B_A3B_qwen4_dendron"
+    import shutil
+    for src_p, dst_nm in [
+        (LAB_DIR / "code_turbo" / "triton_cfc_kernels_v2.py", "triton_cfc_kernels_v2.py"),
+        (LAB_DIR / "code_turbo" / "dendroliquid_v2_model.py", "dendroliquid_v2_model.py"),
+        (LAB_DIR / "code_p15" / "eval_400m_full.py", "eval_400m_full.py"),
+        (LAB_DIR / "code_p17" / "p17_tasks12_wallclock_and_hf.py", "p17_tasks12_wallclock_and_hf.py"),
+        (LAB_DIR / "code_p17" / "p17_task3_qwen4_35b_a3b.py", "p17_task3_qwen4_35b_a3b.py"),
+    ]:
+        if src_p.exists():
+            shutil.copy2(src_p, Path("/content") / dst_nm)
     sys.path.insert(0, "/content")
 
     if subprocess.call([sys.executable, "-c", "from fla.ops.gated_delta_rule import chunk_gated_delta_rule"]) != 0:
