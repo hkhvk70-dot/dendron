@@ -254,6 +254,29 @@ def main() -> None:
         unseen_pressure[vname] = turns_out
         print(f"  [Pressure {vname:20s}] T3: {turns_out[-1]['reply'][:80]}...", flush=True)
 
+    # Save Unseen-20 + Pressure + Blind A/B payload IMMEDIATELY before Stage C so it is 100% crash-proof!
+    rng_b_early = random.Random(20270101)
+    blind_items_early = []
+    for row in unseen_results:
+        d_is_a = rng_b_early.random() < 0.5
+        kh = hashlib.sha256((row["id"] + ("A" if d_is_a else "B")).encode("utf-8")).hexdigest()[:12]
+        blind_items_early.append({
+            "id": row["id"], "cat": row["cat"], "prompt": row["q"],
+            "option_A": row["dendron_40l_full"] if d_is_a else row["qwen4_bare"],
+            "option_B": row["qwen4_bare"] if d_is_a else row["dendron_40l_full"],
+            "dendron_30l_ablation_note": row["dendron_30l_no_lora"],
+            "answer_key": {"dendron_40l_side": "A" if d_is_a else "B", "qwen4_bare_side": "B" if d_is_a else "A", "hash": kh},
+        })
+    (WDIR / "blind_ab_20_unseen_payload.json").write_text(
+        json.dumps({"title": "Dendron-v4 vs Qwen4-35B-A3B Blind Test (20 Unseen)", "items": blind_items_early}, ensure_ascii=False, indent=2),
+        encoding="utf-8",
+    )
+    (WDIR / "stage_e_unseen_partial.json").write_text(
+        json.dumps({"totals": totals, "unseen_20_3way": unseen_results, "unseen_pressure_3way": unseen_pressure}, ensure_ascii=False, indent=2),
+        encoding="utf-8",
+    )
+    print("[Saved Stage E.1+E.2 + Blind A/B Payload Early to Drive!]", flush=True)
+
     # Free Teacher before Stage C Wall-Clock
     tt, st = q4.get_text_backbone(teacher), q4.get_text_backbone(stu)
     for i in tidx:
