@@ -418,7 +418,7 @@ class FastFP8MoEExperts(nn.Module):
         return (y * (top_k_weights.reshape(-1) * val.to(top_k_weights.dtype)).unsqueeze(-1).to(dt)).view(N, K, D).sum(dim=1)
 
     def forward(self, hidden_states, top_k_index, top_k_weights):
-        if hidden_states.shape[0] <= 16 and not hidden_states.requires_grad:
+        if hidden_states.shape[0] <= 64:
             return self._forward_decode_bmm(hidden_states, top_k_index, top_k_weights)
         return FrozenFP8GroupedMoEFn.apply(hidden_states, top_k_index, top_k_weights, self.gu_q, self.gu_s, self.dn_q, self.dn_s, self.use_gmm)
 
@@ -475,7 +475,7 @@ class FastNF4MoEExperts(nn.Module):
         return (y * (top_k_weights.reshape(-1) * val.to(top_k_weights.dtype)).unsqueeze(-1).to(dt)).view(N, K, D).sum(dim=1)
 
     def forward(self, hidden_states, top_k_index, top_k_weights):
-        if hidden_states.shape[0] <= 16 and not hidden_states.requires_grad:
+        if hidden_states.shape[0] <= 64:
             return self._forward_decode_bmm(hidden_states, top_k_index, top_k_weights)
         return FrozenNF4GroupedMoEFn.apply(hidden_states, top_k_index, top_k_weights, self.gu_q, self.gu_s, self.dn_q, self.dn_s, self.nf4_lut, self.use_gmm)
 
