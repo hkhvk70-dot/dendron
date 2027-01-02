@@ -416,6 +416,7 @@ class DendroSynapse2DMixer(nn.Module):
         self.last_cos_surp: Optional[torch.Tensor] = None
         self.last_pred_loss: Optional[torch.Tensor] = None
         self.last_apical_bus: Optional[torch.Tensor] = None
+        self._capture_telemetry: bool = True
         self._cache_owner_id: Optional[int] = None
         self._scache: Optional[Dict[str, torch.Tensor]] = None
         self._preserve_scache_once: bool = False
@@ -484,6 +485,7 @@ class DendroSynapse2DMixer(nn.Module):
         self._cache_owner_id = None
         self._scache = None
         self._preserve_scache_once = False
+        self._capture_telemetry = True
 
     # ----------------------------------------------------------------------
     # Physical Wall-Clock Silent-Interval Coupled Consolidation ODE
@@ -823,7 +825,8 @@ class DendroSynapse2DMixer(nn.Module):
             self._scache = None
 
         yo, cs, pl, abus = self.forward_core(hidden_states, scache=ac, apical_bus_in=apical_bus)
-        self.last_cos_surp = cs
-        self.last_pred_loss = pl
-        self.last_apical_bus = abus
+        if getattr(self, "_capture_telemetry", True):
+            self.last_cos_surp = cs.detach() if cs is not None else None
+            self.last_pred_loss = pl
+            self.last_apical_bus = abus
         return yo
