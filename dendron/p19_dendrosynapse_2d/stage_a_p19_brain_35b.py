@@ -67,7 +67,7 @@ import sys
 import tempfile
 import time
 import traceback
-from collections import defaultdict
+from collections import OrderedDict, defaultdict
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any, Callable, Dict, Iterator, List, Optional, Tuple
@@ -904,9 +904,21 @@ def install_apical_bus_routing(stu: nn.Module, tidx: List[int]) -> List[Any]:
 
     def _clear_backbone_apical_bus(_mod: nn.Module, _args: Tuple[Any, ...]) -> None:
         for li in tidx:
-            st.layers[li].linear_attn.last_apical_bus = None
+            mx = st.layers[li].linear_attn
+            mx._capture_telemetry = True
+            mx.last_apical_bus = None
+            mx.last_pred_loss = None
+            mx.last_cos_surp = None
+
+    def _disable_recompute_telemetry(mod: nn.Module, _args: Tuple[Any, ...], _out: Any) -> None:
+        # Prevent activation-checkpointing backward `recompute_fn` from overwriting `self.last_*`
+        # with unpacked recomputed layer graphs (eliminates +38 GiB VRAM leak across 30 layers!).
+        if mod.training:
+            for li in tidx:
+                st.layers[li].linear_attn._capture_telemetry = False
 
     handles.append(st.register_forward_pre_hook(_clear_backbone_apical_bus))
+    handles.append(st.register_forward_hook(_disable_recompute_telemetry))
 
     for pos in range(1, len(tidx)):
         prev_idx = tidx[pos - 1]
@@ -1006,6 +1018,22 @@ def _cast_p19_mixer_bf16_preserve_fp32_buffers(mx: DendroSynapse2DMixer, dev: to
     return mx
 
 
+def _reset_shallow_module_hooks(mod: nn.Module) -> None:
+    """Isolates hook registries on a `copy.copy(nn.Module)` clone so hooks never bleed across Teacher/Student."""
+    for hk_attr in (
+        "_forward_pre_hooks",
+        "_forward_pre_hooks_with_kwargs",
+        "_forward_hooks",
+        "_forward_hooks_with_kwargs",
+        "_backward_pre_hooks",
+        "_backward_hooks",
+    ):
+        if hasattr(mod, hk_attr):
+            setattr(mod, hk_attr, OrderedDict())
+    if hasattr(mod, "_p19_apical_bus_handles"):
+        mod._p19_apical_bus_handles = []
+
+
 def build_p19_35b_student(
     teacher: nn.Module,
     dev: torch.device,
@@ -1036,11 +1064,13 @@ def build_p19_35b_student(
     tt = get_text_backbone(teacher)
     stu = copy.copy(teacher)
     stu._modules = dict(teacher._modules)
+    _reset_shallow_module_hooks(stu)
     if hasattr(teacher, "config") and teacher.config is not None:
         stu.config = copy.deepcopy(teacher.config)
 
     st = copy.copy(tt)
     st._modules = dict(tt._modules)
+    _reset_shallow_module_hooks(st)
     if hasattr(tt, "config") and tt.config is not None:
         st.config = copy.deepcopy(tt.config)
     stu.model = st
@@ -1060,6 +1090,7 @@ def build_p19_35b_student(
         tl = tt.layers[i]
         sl = copy.copy(tl)
         sl._modules = dict(tl._modules)
+        _reset_shallow_module_hooks(sl)
         for lattr in NORM_ATTRS_LAYER:
             if hasattr(tl, lattr) and getattr(tl, lattr) is not None:
                 setattr(sl, lattr, copy.deepcopy(getattr(tl, lattr)).to(dev, dtype=torch.bfloat16))
@@ -1159,6 +1190,7 @@ def reset_caches(stu: nn.Module, tidx: List[int], force_train_cache: bool = Fals
     for i in tidx:
         mx = st.layers[i].linear_attn
         mx._force_use_cache = force_train_cache
+        mx._capture_telemetry = True
         mx.reset_cache()
         mx.last_apical_bus = None
         mx.last_pred_loss = None
@@ -3330,6 +3362,8 @@ def main() -> None:
         }
         if phase_r == "p1_in_progress":
             resume_opt_p1 = raw_ck.get("opt_state")
+        elif phase_r == "p1_done":
+            p1_start_tok = max(p1_start_tok, args.p1_tokens)
         elif phase_r == "p2_in_progress":
             p1_start_tok = max(p1_start_tok, args.p1_tokens)
             resume_opt_p2 = raw_ck.get("opt_state")
