@@ -526,9 +526,20 @@ def install_apical_bus_routing(stu: nn.Module, tidx: List[int]) -> List[Any]:
 
     def _clear_backbone_apical_bus(_mod: nn.Module, _args: Tuple[Any, ...]) -> None:
         for li in tidx:
-            st.layers[li].linear_attn.last_apical_bus = None
+            mx = st.layers[li].linear_attn
+            mx._capture_telemetry = True
+            mx.last_apical_bus = None
+            mx.last_pred_loss = None
+            mx.last_cos_surp = None
+
+    def _disable_recompute_telemetry(mod: nn.Module, _args: Tuple[Any, ...], _out: Any) -> None:
+        # Prevent activation-checkpointing backward `recompute_fn` from pinning recomputed layer graphs!
+        if mod.training:
+            for li in tidx:
+                st.layers[li].linear_attn._capture_telemetry = False
 
     handles.append(st.register_forward_pre_hook(_clear_backbone_apical_bus))
+    handles.append(st.register_forward_hook(_disable_recompute_telemetry))
 
     for pos in range(1, len(tidx)):
         prev_idx = tidx[pos - 1]
@@ -881,6 +892,7 @@ def reset_caches(stu: nn.Module, tidx: List[int], force_train_cache: bool = Fals
     for i in tidx:
         mx = st.layers[i].linear_attn
         mx._force_use_cache = force_train_cache
+        mx._capture_telemetry = True
         mx.reset_cache()
         mx.last_apical_bus = None
         mx.last_pred_loss = None
