@@ -393,16 +393,16 @@ def _supports_grouped_mm(dev: torch.device) -> bool:
     if key in _GROUPED_MM_SUPPORT_CACHE:
         return _GROUPED_MM_SUPPORT_CACHE[key]
 
-    major, _minor = torch.cuda.get_device_capability(idx)
-    if major >= 10 or not hasattr(torch, "_grouped_mm"):
+    if not hasattr(torch, "_grouped_mm"):
         _GROUPED_MM_SUPPORT_CACHE[key] = False
         return False
 
     try:
         a = torch.randn((8, 64), device=dev, dtype=torch.bfloat16)
-        b = torch.randn((4, 64, 32), device=dev, dtype=torch.bfloat16)
-        # Include both a leading empty bin (0) and an interior empty bin (4 -> 4)
-        offs = torch.tensor([0, 4, 4, 8], device=dev, dtype=torch.int32)
+        b = torch.randn((256, 64, 32), device=dev, dtype=torch.bfloat16)
+        # Verify 256-expert grouped_mm with 254 empty bins (leading, interior, and trailing)
+        e_idx = torch.tensor([3, 3, 3, 3, 129, 129, 129, 129], device=dev, dtype=torch.long)
+        offs = torch.bincount(e_idx, minlength=256).cumsum(0).to(torch.int32)
         y = torch._grouped_mm(a, b, offs=offs)
         ok = bool(y.shape == (8, 32) and torch.isfinite(y).all().item())
     except Exception:
